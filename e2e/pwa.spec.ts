@@ -28,7 +28,8 @@ test("after the first visit the whole app works with no network", async ({ page,
 
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("You're offline".replace("'", "’"));
+  // The offline banner (the page also has an empty live region for messages).
+  await expect(page.getByText(/You’re offline/)).toBeVisible();
 
   // A deep link, opened directly while offline, still renders the app.
   await page.goto("/settings");

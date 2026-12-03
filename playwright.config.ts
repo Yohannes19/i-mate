@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+﻿import { defineConfig } from "@playwright/test";
 
 // Browser tests run against the PRODUCTION build served by `vite preview`: the
 // service worker only exists there, and it is the thing worth testing.
@@ -14,7 +14,7 @@ export default defineConfig({
     : {
         command: "npm run build && npx vite preview --port 4173 --strictPort",
         url: "http://localhost:4173",
-        reuseExistingServer: true,
+        // Never reuse a running server: it could be serving an old build, and tests would\n        // then pass or fail against code that is no longer there.\n        reuseExistingServer: false,
         timeout: 120_000,
       },
   use: {

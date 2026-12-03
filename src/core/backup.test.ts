@@ -27,6 +27,17 @@ describe("backup round trip", () => {
     expect(await other.sets.toArray()).toEqual(await db.sets.toArray());
   });
 
+  it("keeps settings such as the budget", async () => {
+    await db.settings.put({ key: "monthlyBudgetCents", value: 150000 });
+    const text = JSON.stringify(await exportBackup(db));
+    const other = createDatabase(`test-${Math.random()}`);
+    await restoreBackup(other, parseBackup(text));
+    expect(await other.settings.get("monthlyBudgetCents")).toEqual({
+      key: "monthlyBudgetCents",
+      value: 150000,
+    });
+  });
+
   it("replaces existing data rather than merging into it", async () => {
     const backup = parseBackup(JSON.stringify(await exportBackup(db)));
     await db.expenses.add({
@@ -53,6 +64,15 @@ describe("parseBackup refuses anything that isn't a clean backup", () => {
 
   it("accepts a valid file", () => {
     expect(parseBackup(JSON.stringify(good())).expenses).toHaveLength(1);
+  });
+
+  it("accepts a file saved before settings existed", () => {
+    expect(parseBackup(JSON.stringify(good())).settings).toEqual([]);
+  });
+
+  it("rejects a malformed setting", () => {
+    const backup = { ...good(), settings: [{ key: "", value: 1 }] };
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow(/malformed/);
   });
 
   it.each([

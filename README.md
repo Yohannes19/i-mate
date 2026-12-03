@@ -4,8 +4,10 @@ A private, installable app for your money and your training. It runs in the
 browser, stores everything on your own device, and works with no internet once
 installed. Nothing is sent to a server.
 
-- **Expenses:** log spending in a few taps.
-- **Fitness:** log workouts, sets, reps and weight.
+- **Expenses:** log spending in a few taps, set a monthly budget, see where it goes by
+  category, and browse month by month. Delete is instant, with Undo.
+- **Fitness:** log workouts, sets, reps and weight. It shows what you did last time,
+  has one-tap repeat and a rest timer, keeps history, and charts your progress.
 - **Installable (PWA):** home-screen icon, offline, dark mode.
 
 ## Develop

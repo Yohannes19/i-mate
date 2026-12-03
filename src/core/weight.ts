@@ -16,6 +16,12 @@ export function formatKg(grams: number): string {
   return Number.isInteger(kg) ? String(kg) : String(Number(kg.toFixed(3)));
 }
 
+/** An ESTIMATE shown to the nearest 0.1 kg: 79167 g -> "79.2". The formula is a
+ * rough guide, so printing every gram would claim precision it doesn't have. */
+export function formatEstimateKg(grams: number): string {
+  return formatKg(Math.round(grams / 100) * 100);
+}
+
 /** Estimated one-rep max (Epley): weight * (1 + reps / 30). For comparing sets
  * with different reps. Returns grams, rounded to a whole gram. */
 export function estimateOneRepMaxGrams(weightGrams: number, reps: number): number {

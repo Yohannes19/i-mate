@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { ToastProvider } from "./Toast";
 import { useOnline } from "@/core/device";
 import { modules } from "@/modules";
 import { HomeIcon, SettingsIcon } from "./icons";
@@ -14,6 +15,7 @@ export function Shell() {
   const online = useOnline();
 
   return (
+    <ToastProvider>
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         href="#main"
@@ -92,5 +94,6 @@ export function Shell() {
         </ul>
       </nav>
     </div>
+    </ToastProvider>
   );
 }

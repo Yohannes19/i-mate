@@ -10,7 +10,7 @@ import {
   toISODate,
 } from "./dates";
 import { formatCents, parseAmountToCents, sumCents } from "./money";
-import { estimateOneRepMaxGrams, formatKg, parseKgToGrams } from "./weight";
+import { estimateOneRepMaxGrams, formatEstimateKg, formatKg, parseKgToGrams } from "./weight";
 
 describe("parseAmountToCents", () => {
   it.each([
@@ -124,6 +124,13 @@ describe("weights", () => {
     expect(formatKg(60000)).toBe("60");
     expect(formatKg(2125)).toBe("2.125");
     expect(formatKg(0)).toBe("0");
+  });
+
+  it("shows estimates to 0.1 kg, never to the gram", () => {
+    expect(formatEstimateKg(79167)).toBe("79.2");
+    expect(formatEstimateKg(82333)).toBe("82.3");
+    expect(formatEstimateKg(80000)).toBe("80");
+    expect(formatEstimateKg(0)).toBe("0");
   });
 
   it("estimates a one-rep max so sets with different reps can be compared", () => {

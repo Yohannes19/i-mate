@@ -42,10 +42,17 @@ export interface WorkoutSet {
   createdAt: number;
 }
 
+/** Small key/value preferences, e.g. the monthly budget. */
+export interface Setting {
+  key: string;
+  value: number | string | null;
+}
+
 export type PersonalOSDB = Dexie & {
   expenses: EntityTable<Expense, "id">;
   workouts: EntityTable<Workout, "id">;
   sets: EntityTable<WorkoutSet, "id">;
+  settings: EntityTable<Setting, "key">;
 };
 
 export function createDatabase(name = "personalos"): PersonalOSDB {
@@ -56,6 +63,9 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
     workouts: "id, date",
     sets: "id, workoutId, exercise",
   });
+  // Version 2 adds preferences. Old versions are never edited: Dexie upgrades a
+  // device's existing data step by step, so changing v1 would corrupt it.
+  db.version(2).stores({ settings: "key" });
   return db;
 }
 

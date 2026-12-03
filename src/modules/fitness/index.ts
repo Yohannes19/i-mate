@@ -1,18 +1,8 @@
 import { DumbbellIcon } from "@/app/icons";
 import type { AppModule } from "../types";
-
-function FitnessPage() {
-  return (
-    <>
-      <h1 className="scoreboard text-5xl">Fitness</h1>
-      <p className="mt-3 text-lg text-ink-soft">Coming up next.</p>
-    </>
-  );
-}
-
-function FitnessHomeCard() {
-  return null;
-}
+import { FitnessPage } from "./FitnessPage";
+import { FitnessHomeCard } from "./HomeCard";
+import { WorkoutPage } from "./WorkoutPage";
 
 export const fitness: AppModule = {
   id: "fitness",
@@ -21,4 +11,5 @@ export const fitness: AppModule = {
   Icon: DumbbellIcon,
   Page: FitnessPage,
   HomeCard: FitnessHomeCard,
+  routes: [{ path: "/fitness/workout/:id", Element: WorkoutPage }],
 };

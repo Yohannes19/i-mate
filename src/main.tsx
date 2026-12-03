@@ -17,9 +17,10 @@ createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<Home />} />
-          {modules.map(({ id, path, Page }) => (
-            <Route key={id} path={path} element={<Page />} />
-          ))}
+          {modules.map(({ id, path, Page, routes = [] }) => [
+            <Route key={id} path={path} element={<Page />} />,
+            ...routes.map((r) => <Route key={r.path} path={r.path} element={<r.Element />} />),
+          ])}
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Home />} />
         </Route>

@@ -1,4 +1,11 @@
-import { CATEGORIES, type Expense, type PersonalOSDB, type Workout, type WorkoutSet } from "./db";
+import {
+  CATEGORIES,
+  type Expense,
+  type PersonalOSDB,
+  type Setting,
+  type Workout,
+  type WorkoutSet,
+} from "./db";
 import { isISODate } from "./dates";
 
 /** Backup and restore. Data lives only on this device, so a file you keep
@@ -13,13 +20,16 @@ export interface Backup {
   expenses: Expense[];
   workouts: Workout[];
   sets: WorkoutSet[];
+  /** Added after the first release; older files simply have none. */
+  settings: Setting[];
 }
 
 export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Promise<Backup> {
-  const [expenses, workouts, sets] = await Promise.all([
+  const [expenses, workouts, sets, settings] = await Promise.all([
     db.expenses.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
+    db.settings.toArray(),
   ]);
   return {
     app: "personalos",
@@ -28,6 +38,7 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     expenses,
     workouts,
     sets,
+    settings,
   };
 }
 
@@ -111,6 +122,18 @@ export function parseBackup(text: string): Backup {
     return s as unknown as WorkoutSet;
   });
 
+  // Optional: files saved before budgets existed have no "settings".
+  const settings = (Array.isArray(raw.settings) ? raw.settings : []).map((s, i) => {
+    if (
+      !isObject(s) ||
+      !isString(s.key) ||
+      !(s.value === null || typeof s.value === "string" || (typeof s.value === "number" && Number.isFinite(s.value)))
+    ) {
+      fail("setting", i);
+    }
+    return s as unknown as Setting;
+  });
+
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -118,16 +141,18 @@ export function parseBackup(text: string): Backup {
     expenses,
     workouts,
     sets,
+    settings,
   };
 }
 
 /** Replace everything with the backup, all or nothing. */
 export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<void> {
-  await db.transaction("rw", db.expenses, db.workouts, db.sets, async () => {
-    await Promise.all([db.expenses.clear(), db.workouts.clear(), db.sets.clear()]);
+  await db.transaction("rw", db.expenses, db.workouts, db.sets, db.settings, async () => {
+    await Promise.all([db.expenses.clear(), db.workouts.clear(), db.sets.clear(), db.settings.clear()]);
     await db.expenses.bulkAdd(backup.expenses);
     await db.workouts.bulkAdd(backup.workouts);
     await db.sets.bulkAdd(backup.sets);
+    await db.settings.bulkAdd(backup.settings);
   });
 }
 

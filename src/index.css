@@ -87,6 +87,23 @@
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
 
+  --color-cat-food: var(--cat-food-bg);
+  --color-cat-food-ink: var(--cat-food-ink);
+  --color-cat-transport: var(--cat-transport-bg);
+  --color-cat-transport-ink: var(--cat-transport-ink);
+  --color-cat-home: var(--cat-home-bg);
+  --color-cat-home-ink: var(--cat-home-ink);
+  --color-cat-fun: var(--cat-fun-bg);
+  --color-cat-fun-ink: var(--cat-fun-ink);
+  --color-cat-health: var(--cat-health-bg);
+  --color-cat-health-ink: var(--cat-health-ink);
+  --color-cat-shopping: var(--cat-shopping-bg);
+  --color-cat-shopping-ink: var(--cat-shopping-ink);
+  --color-cat-bills: var(--cat-bills-bg);
+  --color-cat-bills-ink: var(--cat-bills-ink);
+  --color-cat-other: var(--cat-other-bg);
+  --color-cat-other-ink: var(--cat-other-ink);
+
   --font-sans: "DM Sans Variable", system-ui, sans-serif;
   --font-display: "Barlow Condensed", "DM Sans Variable", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -159,5 +176,34 @@ button:not(:disabled):not([data-press="none"]):active {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Sheets (native <dialog>): scrolling past their end must not scroll the page
+   behind, and the page stays put while one is open. */
+dialog {
+  overscroll-behavior: contain;
+  scroll-padding-block: 6rem;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: sheet-in 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  dialog[open]::backdrop {
+    animation: backdrop-in 220ms ease-out;
   }
 }
