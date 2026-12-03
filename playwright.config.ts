@@ -1,0 +1,22 @@
+import { defineConfig } from "@playwright/test";
+
+// Browser tests run against the PRODUCTION build served by `vite preview`: the
+// service worker only exists there, and it is the thing worth testing.
+export default defineConfig({
+  testDir: "./e2e",
+  workers: 1,
+  retries: 0,
+  reporter: [["list"]],
+  webServer: {
+    command: "npm run build && npx vite preview --port 4173 --strictPort",
+    url: "http://localhost:4173",
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
+  use: {
+    baseURL: "http://localhost:4173",
+    channel: "msedge", // the Edge already installed on this machine
+    viewport: { width: 390, height: 844 }, // a phone: this is a phone-first app
+    screenshot: "only-on-failure",
+  },
+});

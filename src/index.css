@@ -1,0 +1,163 @@
+/* Fonts are bundled into the app (not fetched from a CDN), so they exist offline
+   and in the gym with no signal. */
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "tailwindcss";
+
+/* personalOS design tokens. The look comes from the subject: a till receipt for
+   money (monospace amounts, dotted rules) and a gym log for training (big
+   condensed numerals). Category colours are the Olympic plate colours. */
+:root {
+  --canvas: #eef0f2; /* concrete */
+  --surface: #ffffff;
+  --ink: #15171b;
+  --ink-soft: #5b616b;
+  --rule: #d5d8de; /* decorative dividers only */
+  --control: #7b828e; /* outline of anything pressable or typeable: 3:1+ */
+  --accent: #c8102e; /* red plate: the one highlight colour */
+  --primary: #15171b;
+  --primary-hover: #2b2f36;
+  --on-primary: #ffffff;
+  --focus: #15171b;
+
+  /* Category tint + ink pairs (all >= 7:1). Never colour alone: each also has a word. */
+  --cat-food-bg: #d9f2df;
+  --cat-food-ink: #0f5a26;
+  --cat-transport-bg: #d8e6ff;
+  --cat-transport-ink: #123c8f;
+  --cat-home-bg: #fff1b8;
+  --cat-home-ink: #5e4600;
+  --cat-fun-bg: #ffdcdf;
+  --cat-fun-ink: #8f0f22;
+  --cat-health-bg: #ffffff;
+  --cat-health-ink: #15171b;
+  --cat-shopping-bg: #ffe3cf;
+  --cat-shopping-ink: #7a3200;
+  --cat-bills-bg: #e7dcff;
+  --cat-bills-ink: #43208f;
+  --cat-other-bg: #e3e6ea;
+  --cat-other-ink: #3d434d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0e1013;
+    --surface: #171a1f;
+    --ink: #eceef1;
+    --ink-soft: #9aa1ad;
+    --rule: #272b33;
+    --control: #6d7582;
+    --accent: #ff5c6c;
+    --primary: #eceef1;
+    --primary-hover: #d3d7de;
+    --on-primary: #0e1013;
+    --focus: #eceef1;
+
+    --cat-food-bg: #12361d;
+    --cat-food-ink: #8fe3a6;
+    --cat-transport-bg: #14284f;
+    --cat-transport-ink: #a9c8ff;
+    --cat-home-bg: #443500;
+    --cat-home-ink: #ffd95e;
+    --cat-fun-bg: #4d1119;
+    --cat-fun-ink: #ffb0b9;
+    --cat-health-bg: #232830;
+    --cat-health-ink: #eceef1;
+    --cat-shopping-bg: #4a2300;
+    --cat-shopping-ink: #ffbf8f;
+    --cat-bills-bg: #2a1a52;
+    --cat-bills-ink: #cdb7ff;
+    --cat-other-bg: #262b33;
+    --cat-other-ink: #c4c9d2;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "DM Sans Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html {
+  background: var(--canvas);
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* An installed app should not rubber-band the whole page. */
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* Figures line up like a till roll and a scoreboard. Opt in with .num. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.scoreboard {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* Keyboard focus is always visible. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* A receipt's dotted tear line: decorative rule between groups. */
+.tear {
+  border-top: 2px dotted var(--control);
+}
+
+/* Pressing a button gives a little under your finger: 0.96 over 150ms. */
+button {
+  transition-property: scale, color, background-color, border-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+button:not(:disabled):not([data-press="none"]):active {
+  scale: 0.96;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
