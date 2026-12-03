@@ -1,0 +1,23 @@
+# personalOS server: sends reminders as push notifications.
+# Deploy with:  npm run deploy:worker
+name = "personalos-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Wakes the Worker every minute to fire whatever reminders are due.
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "personalos-db"
+database_id = "dc34cee9-16d6-4867-a111-62cc3cc7149b"
+migrations_dir = "migrations"
+
+# Public settings (safe to commit). The secrets, PAIRING_CODE and VAPID_PRIVATE_JWK,
+# live in Cloudflare's secret store and are set by scripts/make-vapid.mjs.
+[vars]
+VAPID_PUBLIC_KEY = "BA_ZyKqyGdzT-CNdV6pdF1FZQ3TtUDj3Bsgnb3aot5-hJsd8C4KfL35jfksF658okZ1nlynMVZORDzlXZQLbmj0"
+VAPID_SUBJECT = "https://personalos-2v9.pages.dev"
+# Websites allowed to call this API from a browser (the live app, and local testing).
+ALLOWED_ORIGINS = "https://personalos-2v9.pages.dev,http://localhost:5173,http://localhost:4173"

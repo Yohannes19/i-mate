@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { backupFileName, exportBackup, parseBackup, restoreBackup, type Backup } from "@/core/backup";
 import { db } from "@/core/db";
 import { isIOS, useInstallPrompt } from "@/core/device";
+import { NotificationPanel } from "./Notifications";
 
 const BUTTON =
   "inline-flex h-12 items-center justify-center rounded-lg px-5 text-base font-semibold";
@@ -26,6 +27,9 @@ export function Settings() {
     <>
       <h1 className="scoreboard text-5xl">Settings</h1>
       <InstallSection />
+      <div className="mt-8">
+        <NotificationPanel />
+      </div>
       <DataSection />
       <p className="mt-8 text-sm text-ink-soft">
         personalOS keeps everything on this device. Nothing is sent to a server.

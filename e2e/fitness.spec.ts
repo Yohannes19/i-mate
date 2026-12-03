@@ -144,6 +144,7 @@ test("the home screen shows training at a glance", async ({ page }) => {
   await startWorkout(page, "Push");
   await logSet(page, "Bench press", "60", "8");
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Training/ })).toContainText("1 workout");
-  await expect(page.getByRole("link", { name: /Training/ })).toContainText("Last: Push");
+  const tile = page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Fitness/ });
+  await expect(tile).toContainText("1 workout");
+  await expect(tile).toContainText("Last: Push");
 });

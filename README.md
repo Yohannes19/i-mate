@@ -66,3 +66,26 @@ The tab bar, routes and home screen pick it up from that list.
 - `npm audit` reports moderate findings in `glob`/`minimatch` inside the PWA
   plugin's build tooling. They only run at build time on your machine and never
   ship to the app; the suggested `--force` fix would downgrade the plugin.
+
+## Reminders and push notifications
+
+Reminders live on the phone (IndexedDB). So a notification can arrive while the app is
+closed, each reminder's **title and time only** are also kept on a small server: a Cloudflare
+Worker (`worker/`, name `personalos-api`) with a D1 (SQLite) database. Expenses and workouts
+never leave the device.
+
+- A cron runs every minute, finds due reminders, and sends an **empty** Web Push (VAPID).
+  The push only wakes the phone; the service worker (`src/sw.ts`) then asks the Worker for the
+  text (`POST /v1/inbox/claim`), so the wording never passes through Apple or Google.
+- Repeats are computed on the wall clock in the reminder's own time zone (`src/core/zoned.ts`),
+  so "every day at 09:00" stays 09:00 across daylight saving. The phone and the server use the same function.
+- Changes made offline wait in an outbox (`src/core/outbox.ts`) and are sent when the phone is back online.
+- **Pairing:** the server has one secret pairing code (Worker secret `PAIRING_CODE`). Entering it
+  once on a device gives that device its own random token; only a hash of the token is stored.
+  Tokens and the pairing code are never included in backups.
+- **iPhone:** push works only for the app installed to the Home Screen (iOS 16.4+). Android: Chrome/Edge.
+
+Deploy the server with `npm run deploy:worker`. First-time secrets: `node scripts/make-vapid.mjs`
+(this also creates NEW push keys, so every device must turn notifications on again).
+Server tests: `npx vitest run worker`. Modules reference each other's things with an
+`EntityRef` and `registerLinkResolver` (`src/modules/links.ts`), so they never import each other.

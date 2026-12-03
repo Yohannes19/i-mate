@@ -4,10 +4,12 @@ import { useOnline } from "@/core/device";
 import { modules } from "@/modules";
 import { HomeIcon, SettingsIcon } from "./icons";
 
-/** The navigation is built from the module list, so adding a module adds a tab. */
+/** The tab bar has room for Home, Settings and three more. Any further modules are
+ * reached from the Home launcher, which always lists every module. */
+const TAB_MODULES = 3;
 const NAV = [
   { to: "/", label: "Home", Icon: HomeIcon, end: true },
-  ...modules.map((m) => ({ to: m.path, label: m.name, Icon: m.Icon, end: false })),
+  ...modules.slice(0, TAB_MODULES).map((m) => ({ to: m.path, label: m.name, Icon: m.Icon, end: false })),
   { to: "/settings", label: "Settings", Icon: SettingsIcon, end: false },
 ];
 

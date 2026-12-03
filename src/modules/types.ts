@@ -19,8 +19,11 @@ export interface AppModule {
   Icon: ComponentType<IconProps>;
   /** The full screen. */
   Page: ComponentType;
-  /** A summary tile for the home screen. */
-  HomeCard: ComponentType;
+  /** The short summary shown on this module's tile on the Home screen. Home draws
+   * the tile (icon, name, link), so every module looks the same in the launcher. */
+  Summary: ComponentType;
+  /** A "+ Something" button on the Home screen, e.g. { label: "Expense", to: "/expenses?new=1" }. */
+  quickAdd?: { label: string; to: string };
   /** Further screens under this module, e.g. "/fitness/workout/:id". */
   routes?: ModuleRoute[];
 }

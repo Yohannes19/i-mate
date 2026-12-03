@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { ISODate } from "./dates";
+import type { Repeat } from "./zoned";
 
 /** Everything personalOS knows lives here, in the browser's IndexedDB on THIS
  * device. Nothing is sent anywhere. Each module owns its own tables; adding a
@@ -42,6 +43,41 @@ export interface WorkoutSet {
   createdAt: number;
 }
 
+/** A pointer to something in another module ("this workout", "that expense"), so
+ * modules can refer to each other's things without knowing how they are stored. */
+export interface EntityRef {
+  module: string;
+  id: string;
+}
+
+export interface Reminder {
+  id: string;
+  title: string;
+  /** When it next fires, as an instant (ms since epoch). For repeating reminders
+   * this moves forward each time it fires. */
+  dueAt: number;
+  repeat: Repeat;
+  /** Day of the month for monthly repeats, so "the 31st" stays on the 31st. */
+  anchorDay: number | null;
+  /** IANA time zone the wall-clock time belongs to, e.g. "Europe/Berlin". */
+  timezone: string;
+  /** A one-off reminder you have dealt with. Repeating ones are never "done". */
+  done: boolean;
+  link: EntityRef | null;
+  createdAt: number;
+}
+
+/** A change waiting to reach the server. Kept on the device so it survives being
+ * offline or closing the app, and is retried until the server accepts it. */
+export interface OutboxItem {
+  id?: number; // assigned by the database, in order
+  kind: "reminder.upsert" | "reminder.delete";
+  entityId: string;
+  payload: string; // JSON, or "" for a delete
+  attempts: number;
+  createdAt: number;
+}
+
 /** Small key/value preferences, e.g. the monthly budget. */
 export interface Setting {
   key: string;
@@ -53,6 +89,8 @@ export type PersonalOSDB = Dexie & {
   workouts: EntityTable<Workout, "id">;
   sets: EntityTable<WorkoutSet, "id">;
   settings: EntityTable<Setting, "key">;
+  reminders: EntityTable<Reminder, "id">;
+  outbox: EntityTable<OutboxItem, "id">;
 };
 
 export function createDatabase(name = "personalos"): PersonalOSDB {
@@ -66,6 +104,8 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
   // Version 2 adds preferences. Old versions are never edited: Dexie upgrades a
   // device's existing data step by step, so changing v1 would corrupt it.
   db.version(2).stores({ settings: "key" });
+  // Version 3: reminders, and the queue of changes to send to the server.
+  db.version(3).stores({ reminders: "id, dueAt", outbox: "++id, entityId" });
   return db;
 }
 

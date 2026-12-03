@@ -38,6 +38,30 @@ describe("backup round trip", () => {
     });
   });
 
+  it("keeps reminders", async () => {
+    await db.reminders.add({
+      id: "r1", title: "Call mum", dueAt: 1_800_000_000_000, repeat: "weekly", anchorDay: null,
+      timezone: "Europe/Berlin", done: false, link: null, createdAt: 5,
+    });
+    const other = createDatabase(`test-${Math.random()}`);
+    await restoreBackup(other, parseBackup(JSON.stringify(await exportBackup(db))));
+    expect((await other.reminders.toArray())[0]).toMatchObject({ id: "r1", repeat: "weekly" });
+  });
+
+  it("NEVER puts this device's pairing token in a backup, and a restore keeps it", async () => {
+    await db.settings.bulkPut([
+      { key: "apiToken", value: "secret-token" },
+      { key: "deviceId", value: "device-1" },
+      { key: "monthlyBudgetCents", value: 1000 },
+    ]);
+    const backup = await exportBackup(db);
+    expect(JSON.stringify(backup)).not.toContain("secret-token");
+    expect(backup.settings.map((x) => x.key)).toEqual(["monthlyBudgetCents"]);
+
+    await restoreBackup(db, parseBackup(JSON.stringify(backup))); // restoring on the SAME device
+    expect((await db.settings.get("apiToken"))?.value).toBe("secret-token"); // still paired
+  });
+
   it("replaces existing data rather than merging into it", async () => {
     const backup = parseBackup(JSON.stringify(await exportBackup(db)));
     await db.expenses.add({

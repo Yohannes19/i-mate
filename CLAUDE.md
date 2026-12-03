@@ -54,3 +54,12 @@ Separate from the owner's DineOps project.
 ## Known simplifications
 - No sync: each device has its own data (planned: Cloudflare D1 behind Cloudflare Access).
 - Currency is EUR only (`core/money.ts`).
+
+## Reminders, push and the Worker
+- `worker/` is a separate Cloudflare Worker + D1 (not part of the Vite build); deploy with `npm run deploy:worker`. Only reminder title+time are sent to it. Never send expenses/workouts.
+- Push is payload-less; the service worker fetches text via `/v1/inbox/claim`. Every push MUST call `showNotification` (generic fallback text), or the browser penalises the site.
+- Request notification permission first thing in the tap handler (iOS rejects it after an `await`).
+- Times: wall clock + IANA zone via `src/core/zoned.ts`, never add 24h. Notification ids are `${reminderId}@${dueAt}` (INSERT OR IGNORE) so a reminder fires once.
+- Device token / `deviceId` are device-only settings: excluded from backups and kept across restore.
+- Home is a launcher built from `modules/index.ts`; the tab bar shows only the first 3 modules. A module supplies `Summary` and optional `quickAdd`.
+- Browser tests mock the server with `e2e/fakeServer.ts`; never hit the real Worker from tests. Grant real notification permission for service-worker tests.

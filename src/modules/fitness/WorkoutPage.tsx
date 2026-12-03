@@ -2,6 +2,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useToast } from "@/app/Toast";
+import { ReminderSheet } from "@/modules/reminders/ReminderSheet";
+import { quickTimes, deviceTimeZone } from "@/modules/reminders/times";
 import { formatDay } from "@/core/dates";
 import { db } from "@/core/db";
 import { formatKg, parseKgToGrams } from "@/core/weight";
@@ -48,6 +50,8 @@ export function WorkoutPage() {
   const [reps, setReps] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
+  // When set, the reminder sheet is open, suggesting this time (tomorrow morning).
+  const [remindAt, setRemindAt] = useState<number | null>(null);
 
   const lastSet = sets?.[sets.length - 1];
   const exercise = typed ?? lastSet?.exercise ?? "";
@@ -284,8 +288,22 @@ export function WorkoutPage() {
 
       <button
         type="button"
+        onClick={() => setRemindAt(quickTimes(Date.now(), deviceTimeZone())[2].at)}
+        className="mt-8 h-12 rounded-lg border border-control px-5 text-base font-semibold hover:bg-canvas"
+      >
+        Remind me to train again
+      </button>
+      {remindAt !== null && (
+        <ReminderSheet
+          prefill={{ title: "Train again", dueAt: remindAt, link: { module: "fitness", id } }}
+          onClose={() => setRemindAt(null)}
+        />
+      )}
+
+      <button
+        type="button"
         onClick={() => void removeWorkout()}
-        className="mt-8 h-12 rounded-lg border border-accent px-5 text-base font-semibold text-accent"
+        className="mt-3 ml-3 h-12 rounded-lg border border-accent px-5 text-base font-semibold text-accent"
       >
         Delete workout
       </button>

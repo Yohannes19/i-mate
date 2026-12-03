@@ -1,0 +1,37 @@
+/** The few Cloudflare types this code needs, written out by hand. Keeping them
+ * minimal means the logic can run in plain tests (against real SQLite) as well as
+ * on Cloudflare. D1's real database object satisfies `Db`. */
+
+export interface Statement {
+  bind(...values: unknown[]): Statement;
+  run(): Promise<{ meta: { changes: number } }>;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+}
+
+export interface Db {
+  prepare(sql: string): Statement;
+  /** Runs all statements as ONE transaction: all succeed or none do. */
+  batch(statements: Statement[]): Promise<unknown[]>;
+}
+
+export interface Env {
+  DB: Db;
+  /** Secret: the code you type once on a new device to pair it. */
+  PAIRING_CODE: string;
+  /** Public VAPID key (base64url), safe to share: the phone needs it to subscribe. */
+  VAPID_PUBLIC_KEY: string;
+  /** Secret: the matching private key, as a JWK (JSON). */
+  VAPID_PRIVATE_JWK: string;
+  /** Who is sending (RFC 8292 "sub"): a website address or mailto. */
+  VAPID_SUBJECT: string;
+  /** Comma-separated website addresses allowed to call this API from a browser. */
+  ALLOWED_ORIGINS: string;
+}
+
+export interface ScheduledController {
+  scheduledTime: number;
+}
+export interface ExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}

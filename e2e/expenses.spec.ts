@@ -135,5 +135,5 @@ test("expenses survive a reload and work completely offline", async ({ page, con
 test("the home screen summarises the month", async ({ page }) => {
   await addExpense(page, { amount: "20", category: "Food" });
   await page.getByRole("link", { name: "Home" }).last().click();
-  await expect(page.getByRole("link", { name: /Spent this month/ })).toContainText("€20.00");
+  await expect(page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Expenses/ })).toContainText("€20.00");
 });

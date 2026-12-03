@@ -2,6 +2,7 @@ import {
   CATEGORIES,
   type Expense,
   type PersonalOSDB,
+  type Reminder,
   type Setting,
   type Workout,
   type WorkoutSet,
@@ -22,15 +23,21 @@ export interface Backup {
   sets: WorkoutSet[];
   /** Added after the first release; older files simply have none. */
   settings: Setting[];
+  /** Added with the Reminders module; older files simply have none. */
+  reminders: Reminder[];
 }
 
 export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Promise<Backup> {
-  const [expenses, workouts, sets, settings] = await Promise.all([
+  const [expenses, workouts, sets, allSettings, reminders] = await Promise.all([
     db.expenses.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
     db.settings.toArray(),
+    db.reminders.toArray(),
   ]);
+  // The pairing token is a credential for THIS device, not your data: a backup file
+  // that can be shared or lost must never contain it.
+  const settings = allSettings.filter((s) => !DEVICE_ONLY_SETTINGS.includes(s.key));
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -39,8 +46,12 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     workouts,
     sets,
     settings,
+    reminders,
   };
 }
+
+/** Settings that belong to one device and must not travel in a backup. */
+export const DEVICE_ONLY_SETTINGS = ["apiToken", "deviceId"];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -134,6 +145,23 @@ export function parseBackup(text: string): Backup {
     return s as unknown as Setting;
   });
 
+  const reminders = (Array.isArray(raw.reminders) ? raw.reminders : []).map((r, i) => {
+    if (
+      !isObject(r) ||
+      !isString(r.id) ||
+      !isString(r.title) ||
+      !isWholeNumber(r.dueAt) ||
+      !["none", "daily", "weekly", "monthly"].includes(r.repeat as string) ||
+      !(r.anchorDay === null || isWholeNumber(r.anchorDay, 1)) ||
+      !isString(r.timezone) ||
+      typeof r.done !== "boolean" ||
+      !isWholeNumber(r.createdAt)
+    ) {
+      fail("reminder", i);
+    }
+    return r as unknown as Reminder;
+  });
+
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -142,13 +170,24 @@ export function parseBackup(text: string): Backup {
     workouts,
     sets,
     settings,
+    reminders,
   };
 }
 
 /** Replace everything with the backup, all or nothing. */
 export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<void> {
-  await db.transaction("rw", db.expenses, db.workouts, db.sets, db.settings, async () => {
-    await Promise.all([db.expenses.clear(), db.workouts.clear(), db.sets.clear(), db.settings.clear()]);
+  await db.transaction("rw", db.expenses, db.workouts, db.sets, db.settings, db.reminders, async () => {
+    // Settings are replaced EXCEPT this device's own pairing, which a restore must not erase.
+    const keep = (await db.settings.toArray()).filter((s) => DEVICE_ONLY_SETTINGS.includes(s.key));
+    await Promise.all([
+      db.expenses.clear(),
+      db.workouts.clear(),
+      db.sets.clear(),
+      db.settings.clear(),
+      db.reminders.clear(),
+    ]);
+    await db.settings.bulkAdd(keep);
+    await db.reminders.bulkAdd(backup.reminders);
     await db.expenses.bulkAdd(backup.expenses);
     await db.workouts.bulkAdd(backup.workouts);
     await db.sets.bulkAdd(backup.sets);

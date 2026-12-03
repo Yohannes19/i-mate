@@ -16,6 +16,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      // We write our own service worker (src/sw.ts): besides caching the app it must
+      // handle push messages, which the auto-generated one cannot.
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
       // A new version downloads in the background and takes over on next open.
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "icons/apple-touch-icon.png"],
@@ -51,19 +56,21 @@ export default defineConfig({
             url: "/fitness?new=1",
             icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
           },
+          {
+            name: "New reminder",
+            url: "/reminders?new=1",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+          },
         ],
       },
-      workbox: {
-        // Cache the whole app shell, and serve it for every in-app address so a
-        // refresh on /fitness works offline too.
+      injectManifest: {
+        // Everything listed here is cached on first visit, so the app opens offline.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        navigateFallback: "/index.html",
-        cleanupOutdatedCaches: true,
       },
     }),
   ],
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "worker/test/**/*.test.ts"],
   },
 });
