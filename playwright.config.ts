@@ -7,14 +7,18 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [["list"]],
-  webServer: {
-    command: "npm run build && npx vite preview --port 4173 --strictPort",
-    url: "http://localhost:4173",
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  // Set BASE_URL (e.g. the deployed address) to run the same tests against a live
+  // site instead of a local build.
+  webServer: process.env.BASE_URL
+    ? undefined
+    : {
+        command: "npm run build && npx vite preview --port 4173 --strictPort",
+        url: "http://localhost:4173",
+        reuseExistingServer: true,
+        timeout: 120_000,
+      },
   use: {
-    baseURL: "http://localhost:4173",
+    baseURL: process.env.BASE_URL ?? "http://localhost:4173",
     channel: "msedge", // the Edge already installed on this machine
     viewport: { width: 390, height: 844 }, // a phone: this is a phone-first app
     screenshot: "only-on-failure",

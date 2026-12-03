@@ -22,15 +22,27 @@ npm run lint
 
 ## Deploy (Cloudflare Pages)
 
+Live at **https://personalos-2v9.pages.dev**.
+
 ```
-npx wrangler login   # once; opens your browser. Never paste tokens into a chat.
-npm run deploy       # builds, then uploads dist/ to the "personalos" Pages project
+npx wrangler login                 # once; opens your browser. Never paste tokens into a chat.
+npm run deploy -- --branch main    # builds, then uploads dist/ as the production version
 ```
 
-Then open the `*.pages.dev` address on your phone and use **Add to Home Screen**
-(iPhone: Share, then Add to Home Screen; Android: the Install prompt, or the
-browser menu). Installing needs HTTPS, which is why it can't be installed from
-`localhost` or from the laptop's address.
+To run the browser tests against the live site instead of a local build:
+`BASE_URL=https://personalos-2v9.pages.dev npx playwright test`
+
+Notes:
+- This wrangler version says Pages is "now part of Cloudflare Workers" and delegates there by
+  default. The project was created once with `npx wrangler pages project create personalos
+  --production-branch main --force`; after that, commands run directly against Pages.
+  Do not pass `--force` again.
+- Cloudflare's newer route is Workers with static assets (`[assets]` in wrangler.toml and
+  `not_found_handling = "single-page-application"`). Moving there later is a small change.
+
+Then open the address on your phone and use **Add to Home Screen** (iPhone: Share, then Add to
+Home Screen; Android: the Install prompt, or the browser menu). Installing needs HTTPS, which is
+why it can't be installed from `localhost` or from the laptop's address.
 
 ## Where the data lives
 
