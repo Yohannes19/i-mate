@@ -1,13 +1,19 @@
 # personalOS
 
-A private, installable app for your money and your training. It runs in the
-browser, stores everything on your own device, and works with no internet once
-installed. Nothing is sent to a server.
+A private, installable app for your money, your training and your days. It runs in the
+browser, stores your data on your own device, and works with no internet once installed.
+Expenses, workouts and journal entries never leave the device. Only two optional features
+use a small server (see "Reminders and push notifications" and "The Brain" below):
+reminders that must arrive while the app is closed (title and time only), and the
+opt-in cloud AI.
 
 - **Expenses:** log spending in a few taps, set a monthly budget, see where it goes by
   category, and browse month by month. Delete is instant, with Undo.
-- **Fitness:** log workouts, sets, reps and weight. It shows what you did last time,
-  has one-tap repeat and a rest timer, keeps history, and charts your progress.
+- **Fitness:** a weekly plan of training days, workouts, sets, reps and weight. It shows
+  what you did last time, has one-tap repeat and a rest timer, keeps history, and charts progress.
+- **Reminders:** notifications that arrive even when the app is closed.
+- **Journal:** one entry a day (mood 1-5 and optional notes).
+- **Brain:** ask questions across all modules; answered on the phone, or by Gemini if you opt in.
 - **Installable (PWA):** home-screen icon, offline, dark mode.
 
 ## Develop

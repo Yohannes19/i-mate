@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # worker tests use node:sqlite (22.5+)
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b # type-checks the app and the worker
+      - run: npm test # unit, worker and eval tests (no keys needed)
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # playwright.config.ts uses the Edge channel; the config builds and serves the app itself.
+      - run: npx playwright install --with-deps msedge
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-failures
+          path: test-results/

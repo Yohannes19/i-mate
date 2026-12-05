@@ -20,6 +20,9 @@ const MAX_BODY_BYTES = 4096;
 /** Read a JSON body, refusing anything large or malformed (a reminder is tiny; the
  * AI question, which carries a summary of the person's modules, is allowed more). */
 export async function readJson(request: Request, maxChars = MAX_BODY_BYTES): Promise<unknown> {
+  // Refuse on the declared size first, so a huge body is never read into memory.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxChars * 4) throw new HttpError(413, "That request is too large.");
   const text = await request.text();
   if (text.length > maxChars) throw new HttpError(413, "That request is too large.");
   if (text === "") return {};

@@ -1,7 +1,9 @@
 # personalOS
 
-Private, installable PWA for personal expenses and fitness tracking, hosted on
-Cloudflare Pages. Local-first: data lives in IndexedDB on the device, no server.
+Private, installable PWA for expenses, fitness, reminders, journal and an AI "Brain",
+hosted on Cloudflare Pages. Local-first: data lives in IndexedDB on the device. A small
+Cloudflare Worker + D1 (`worker/`) exists only for accounts, push reminders (title and time
+only) and the opt-in cloud AI; expenses, workouts and journal text never go to it.
 Separate from the owner's DineOps project.
 
 ## Stack
@@ -22,6 +24,8 @@ Separate from the owner's DineOps project.
 - `e2e/`: offline, installability, axe (WCAG 2.2 AA, light and dark), 320px reflow.
 
 ## Modules (what exists)
+Current modules: brain, expenses, fitness, reminders, journal (details in the notes
+further down). The first two bullets below are the originals:
 - `expenses`: quick add (amount, plate-coloured category, note, date), month view with
   total, optional monthly budget, per-category breakdown and a receipt-style list; edit,
   delete with Undo. Logic in `repo.ts` (validated writes) and `stats.ts` (pure).
@@ -51,8 +55,13 @@ Separate from the owner's DineOps project.
   runs `npx wrangler login` themselves.
 - When patching files with scripts, assert each replacement matched.
 
+- Crowding: a screen lists its main thing first. Fitness opens only the "Next up" plan day (others are one row,
+  open on tap); the workout page keeps stats + rest timer to one row. Check new screens at 390px and 320px.
+- CI: `.github/workflows/ci.yml` runs lint, `tsc -b`, `npm test`, then Playwright. Not yet run on GitHub (no remote
+  configured when it was written), so expect to fix small things the first time.
+
 ## Known simplifications
-- No sync: each device has its own data (planned: Cloudflare D1 behind Cloudflare Access).
+- No sync: each device has its own data; the manual backup is the only recovery from a lost phone.
 - Currency is EUR only (`core/money.ts`).
 
 ## Reminders, push and the Worker
