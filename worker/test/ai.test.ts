@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerQuestion, CONTEXT_MAX, geminiClient, QUESTION_MAX, SYSTEM_PROMPT, validateAsk, type AiClient } from "../src/ai";
 import type { Db } from "../src/env";
-import { handle } from "../src/index";
-import { addDevice, createTestDb, makeEnv, NOW } from "./helpers";
+import { addUser, createTestDb, makeCall, makeEnv, NOW, signedInDevice } from "./helpers";
 import type { DatabaseSync } from "node:sqlite";
 
 let db: Db;
 let raw: DatabaseSync;
 beforeEach(async () => {
   ({ db, raw } = createTestDb());
-  await addDevice(db);
+  await addUser(db, "user-1");
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -31,14 +30,14 @@ describe("validation", () => {
 describe("answering", () => {
   it("says it isn't set up when there is no API key, and uses no allowance", async () => {
     const { env } = await makeEnv(db);
-    await expect(answerQuestion(env, db, "device-1", { question: "hi" }, NOW, () => ok())).rejects.toMatchObject({ status: 503, message: /isn't set up/ });
+    await expect(answerQuestion(env, db, "user-1", { question: "hi" }, NOW, () => ok())).rejects.toMatchObject({ status: 503, message: /isn't set up/ });
     expect(used()).toBe(0);
   });
 
   it("passes the question and the facts to the model, with the safety prompt, and returns the answer", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "sk-test", AI_MODEL: "model-x" });
     const client = ok();
-    const out = await answerQuestion(env, db, "device-1", { question: "How much?", context: "## Expenses\n- Spent €120" }, NOW, (key) => {
+    const out = await answerQuestion(env, db, "user-1", { question: "How much?", context: "## Expenses\n- Spent €120" }, NOW, (key) => {
       expect(key).toBe("sk-test");
       return client;
     });
@@ -51,26 +50,26 @@ describe("answering", () => {
   it("uses the default model when none is configured", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
     const client = ok();
-    await answerQuestion(env, db, "device-1", { question: "q" }, NOW, () => client);
+    await answerQuestion(env, db, "user-1", { question: "q" }, NOW, () => client);
     expect((client.complete as ReturnType<typeof vi.fn>).mock.calls[0][0].model).toBe("gemini-flash-lite-latest");
   });
 
   it("stops at the daily limit, and the refused attempt doesn't count", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k", AI_DAILY_LIMIT: "2" });
     const client = ok();
-    await answerQuestion(env, db, "device-1", { question: "1" }, NOW, () => client);
-    await answerQuestion(env, db, "device-1", { question: "2" }, NOW, () => client);
-    await expect(answerQuestion(env, db, "device-1", { question: "3" }, NOW, () => client)).rejects.toMatchObject({ status: 429 });
+    await answerQuestion(env, db, "user-1", { question: "1" }, NOW, () => client);
+    await answerQuestion(env, db, "user-1", { question: "2" }, NOW, () => client);
+    await expect(answerQuestion(env, db, "user-1", { question: "3" }, NOW, () => client)).rejects.toMatchObject({ status: 429 });
     expect(client.complete).toHaveBeenCalledTimes(2); // the third never reached the model
     expect(used()).toBe(2);
   });
 
-  it("the allowance resets the next day and is per device", async () => {
+  it("the allowance resets the next day and belongs to the person, not the phone", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k", AI_DAILY_LIMIT: "1" });
-    await addDevice(db, "device-2");
-    await answerQuestion(env, db, "device-1", { question: "1" }, NOW, () => ok());
-    await answerQuestion(env, db, "device-2", { question: "1" }, NOW, () => ok()); // another phone
-    await answerQuestion(env, db, "device-1", { question: "1" }, NOW + 24 * 3600_000, () => ok()); // tomorrow
+    await addUser(db, "user-2");
+    await answerQuestion(env, db, "user-1", { question: "1" }, NOW, () => ok());
+    await answerQuestion(env, db, "user-2", { question: "1" }, NOW, () => ok()); // another person
+    await answerQuestion(env, db, "user-1", { question: "1" }, NOW + 24 * 3600_000, () => ok()); // tomorrow
     expect(used()).toBe(3);
   });
 
@@ -83,7 +82,7 @@ describe("answering", () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
     vi.spyOn(console, "error").mockImplementation(() => {});
     const failing: AiClient = { complete: async () => { throw Object.assign(new Error("secret upstream detail AIza-secret-xyz"), { status: upstream }); } };
-    const error = await answerQuestion(env, db, "device-1", { question: "q" }, NOW, () => failing).catch((e) => e);
+    const error = await answerQuestion(env, db, "user-1", { question: "q" }, NOW, () => failing).catch((e) => e);
     expect(error).toMatchObject({ status: expected, message: expect.stringMatching(message) });
     expect(error.message).not.toContain("AIza");
     expect(used()).toBe(0);
@@ -91,14 +90,14 @@ describe("answering", () => {
 
   it("treats an empty answer as a failure, not a success", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
-    await expect(answerQuestion(env, db, "device-1", { question: "q" }, NOW, () => ok("  "))).rejects.toMatchObject({ status: 502 });
+    await expect(answerQuestion(env, db, "user-1", { question: "q" }, NOW, () => ok("  "))).rejects.toMatchObject({ status: 502 });
     expect(used()).toBe(0);
   });
 
   it("never logs the question or the person's data", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    await answerQuestion(env, db, "device-1", { question: "my secret question", context: "my secret facts" }, NOW, () => ok("my secret answer"));
+    await answerQuestion(env, db, "user-1", { question: "my secret question", context: "my secret facts" }, NOW, () => ok("my secret answer"));
     const logged = JSON.stringify(log.mock.calls);
     expect(logged).toContain("ai_call");
     for (const secret of ["secret question", "secret facts", "secret answer"]) expect(logged).not.toContain(secret);
@@ -106,38 +105,34 @@ describe("answering", () => {
 });
 
 describe("over HTTP", () => {
-  async function pair(env: Awaited<ReturnType<typeof makeEnv>>["env"]) {
-    const res = await handle(new Request("https://api.test/v1/register", { method: "POST", body: JSON.stringify({ pairingCode: env.PAIRING_CODE }) }), env, NOW);
-    return ((await res.json()) as { token: string }).token;
-  }
-  const ask = (env: Awaited<ReturnType<typeof makeEnv>>["env"], token: string | null, body: unknown, client = ok()) =>
-    handle(
-      new Request("https://api.test/v1/ai/ask", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, body: JSON.stringify(body) }),
-      env,
-      NOW,
-      { makeAiClient: () => client },
-    );
+  const ask = async (env: Awaited<ReturnType<typeof makeEnv>>["env"], body: unknown, signedIn = true, client = ok()) => {
+    const call = makeCall(env, raw, { makeAiClient: () => client });
+    const creds = signedIn ? (await signedInDevice(call, env)).creds : {};
+    return call("POST", "/v1/ai/ask", body, creds);
+  };
 
-  it("requires a paired device", async () => {
+  it("requires a signed-in user", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
-    await expect(ask(env, null, { question: "q" })).rejects.toMatchObject({ status: 401 });
-    await expect(ask(env, "wrong", { question: "q" })).rejects.toMatchObject({ status: 401 });
+    await expect(ask(env, { question: "q" }, false)).rejects.toMatchObject({ status: 401 });
   });
-  it("answers a paired device", async () => {
+  it("answers a signed-in user, with no device header needed (the allowance is the person's)", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
-    const res = await ask(env, await pair(env), { question: "q", context: "c" });
+    const call = makeCall(env, raw, { makeAiClient: () => ok() });
+    const { token } = await signedInDevice(call, env);
+    const res = await call("POST", "/v1/ai/ask", { question: "q", context: "c" }, { token });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ answer: "You spent €120." });
   });
   it("accepts a summary far bigger than the 4 KB reminder limit, but not a huge body", async () => {
     const { env } = await makeEnv(db, { GEMINI_API_KEY: "k" });
-    const token = await pair(env);
-    expect((await ask(env, token, { question: "q", context: "c".repeat(7000) })).status).toBe(200);
-    await expect(ask(env, token, { question: "q", context: "c".repeat(13_000) })).rejects.toMatchObject({ status: 413 });
+    const call = makeCall(env, raw, { makeAiClient: () => ok() });
+    const { creds } = await signedInDevice(call, env);
+    expect((await call("POST", "/v1/ai/ask", { question: "q", context: "c".repeat(7000) }, creds)).status).toBe(200);
+    await expect(call("POST", "/v1/ai/ask", { question: "q", context: "c".repeat(13_000) }, creds)).rejects.toMatchObject({ status: 413 });
   });
   it("reports 'not set up' as 503", async () => {
     const { env } = await makeEnv(db);
-    await expect(ask(env, await pair(env), { question: "q" })).rejects.toMatchObject({ status: 503 });
+    await expect(ask(env, { question: "q" })).rejects.toMatchObject({ status: 503 });
   });
 });
 

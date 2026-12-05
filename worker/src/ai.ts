@@ -85,32 +85,32 @@ export function validateAsk(body: unknown): { question: string; context: string 
 const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** Count this question against today's allowance; refuses once it is used up. */
-async function takeOne(db: Db, deviceId: string, now: number, limit: number): Promise<void> {
+async function takeOne(db: Db, userId: string, now: number, limit: number): Promise<void> {
   const row = await db
     .prepare(
-      `INSERT INTO ai_usage (device_id, day, count) VALUES (?, ?, 1)
-       ON CONFLICT (device_id, day) DO UPDATE SET count = count + 1
+      `INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1)
+       ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1
        RETURNING count`,
     )
-    .bind(deviceId, dayOf(now))
+    .bind(userId, dayOf(now))
     .first<{ count: number }>();
   if ((row?.count ?? 1) > limit) {
-    await giveBack(db, deviceId, now); // the refused attempt doesn't count
+    await giveBack(db, userId, now); // the refused attempt doesn't count
     throw new HttpError(429, `You've used today's ${limit} AI questions. They reset at midnight UTC.`);
   }
 }
 
-async function giveBack(db: Db, deviceId: string, now: number): Promise<void> {
+async function giveBack(db: Db, userId: string, now: number): Promise<void> {
   await db
-    .prepare("UPDATE ai_usage SET count = count - 1 WHERE device_id = ? AND day = ? AND count > 0")
-    .bind(deviceId, dayOf(now))
+    .prepare("UPDATE ai_usage SET count = count - 1 WHERE user_id = ? AND day = ? AND count > 0")
+    .bind(userId, dayOf(now))
     .run();
 }
 
 export async function answerQuestion(
   env: Env,
   db: Db,
-  deviceId: string,
+  userId: string,
   body: unknown,
   now: number,
   makeClient: (apiKey: string) => AiClient = geminiClient,
@@ -118,14 +118,14 @@ export async function answerQuestion(
   if (!env.GEMINI_API_KEY) throw new HttpError(503, "The AI isn't set up on the server yet.");
   const { question, context } = validateAsk(body);
   const limit = Number(env.AI_DAILY_LIMIT) > 0 ? Number(env.AI_DAILY_LIMIT) : DEFAULT_DAILY_LIMIT;
-  await takeOne(db, deviceId, now, limit);
+  await takeOne(db, userId, now, limit);
 
   const model = env.AI_MODEL || DEFAULT_MODEL;
   let result: AiResult;
   try {
     result = await makeClient(env.GEMINI_API_KEY).complete({ model, system: SYSTEM_PROMPT, question, context });
   } catch (error) {
-    await giveBack(db, deviceId, now); // a failed answer shouldn't use up the allowance
+    await giveBack(db, userId, now); // a failed answer shouldn't use up the allowance
     if (error instanceof HttpError) throw error;
     const status = (error as { status?: number }).status;
     // Log the status only: never the question or the person's data.
@@ -136,7 +136,7 @@ export async function answerQuestion(
     throw new HttpError(502, "The AI couldn't answer that right now.");
   }
   if (!result.text.trim()) {
-    await giveBack(db, deviceId, now);
+    await giveBack(db, userId, now);
     throw new HttpError(502, "The AI gave an empty answer. Try rephrasing.");
   }
   // One line of usage per call, so cost can be watched. No text, no personal data.

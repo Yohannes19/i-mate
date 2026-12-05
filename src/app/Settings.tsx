@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { backupFileName, exportBackup, parseBackup, restoreBackup, type Backup } from "@/core/backup";
 import { db } from "@/core/db";
 import { isIOS, useInstallPrompt } from "@/core/device";
+import { AccountPanel } from "./Account";
 import { NotificationPanel } from "./Notifications";
 
 const BUTTON =
@@ -28,11 +29,14 @@ export function Settings() {
       <h1 className="scoreboard text-5xl">Settings</h1>
       <InstallSection />
       <div className="mt-8">
+        <AccountPanel />
+      </div>
+      <div className="mt-8">
         <NotificationPanel />
       </div>
       <DataSection />
       <p className="mt-8 text-sm text-ink-soft">
-        personalOS keeps everything on this device. Nothing is sent to a server.
+        personalOS keeps everything on this device. If you sign in, only reminder titles and times, and the questions you ask the Brain in cloud mode, go to your server.
       </p>
     </>
   );

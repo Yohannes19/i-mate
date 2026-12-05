@@ -3,6 +3,9 @@ import type { BrowserContext, Page } from "@playwright/test";
 export const API = "https://personalos-api.joeabrha.workers.dev";
 export const GOOD_CODE = "good-code";
 export const TOKEN = "tok-e2e";
+export const DEVICE = "dev-e2e";
+export const EMAIL = "me@example.test";
+export const PASSWORD = "a long enough password";
 
 export interface Call {
   method: string;
@@ -19,6 +22,10 @@ export class FakeServer {
   inbox: { id: string; title: string; createdAt: number }[] = [];
   /** Make the server unreachable (as if the phone had no signal). */
   down = false;
+  /** Accounts created so far: email -> password. */
+  accounts = new Map<string, string>();
+  /** Devices the server has registered. */
+  devices = new Set<string>();
   /** How the fake "ask the cloud AI" endpoint behaves. */
   ai: "ok" | "unset" | "busy" = "ok";
   askedWith: { question: string; context: string }[] = [];
@@ -31,7 +38,8 @@ export class FakeServer {
       const cors = {
         "access-control-allow-origin": origin,
         "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
-        "access-control-allow-headers": "authorization, content-type",
+        "access-control-allow-headers": "authorization, content-type, x-device-id, x-invite-code",
+        "access-control-expose-headers": "set-auth-token",
         vary: "origin",
       };
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
@@ -44,13 +52,43 @@ export class FakeServer {
         route.fulfill({ status, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify(data) });
 
       if (url.pathname === "/v1/config") return send(200, { vapidPublicKey: "AQIDBAUGBwgJ" });
-      if (url.pathname === "/v1/register") {
-        return body?.pairingCode === GOOD_CODE
-          ? send(201, { deviceId: "dev-e2e", token: TOKEN })
-          : send(401, { error: "That pairing code isn't right." });
+      // Accounts (the real server uses Better Auth; this speaks the same dialect).
+      const withToken = (status: number, data: unknown) =>
+        route.fulfill({ status, headers: { ...cors, "content-type": "application/json", "set-auth-token": TOKEN }, body: JSON.stringify(data) });
+      if (url.pathname === "/api/auth/sign-up/email") {
+        if (request.headers()["x-invite-code"] !== GOOD_CODE) return send(403, { error: "That invite code isn't right." });
+        if (String(body.password).length < 10) return send(400, { code: "PASSWORD_TOO_SHORT", message: "Password too short" });
+        if (this.accounts.has(body.email)) return send(422, { code: "USER_ALREADY_EXISTS", message: "User already exists" });
+        this.accounts.set(body.email, body.password);
+        return withToken(200, { user: { email: body.email } });
       }
-      if (request.headers().authorization !== `Bearer ${TOKEN}`) {
-        return send(401, { error: "Sign in again: this device isn't paired." });
+      if (url.pathname === "/api/auth/sign-in/email") {
+        return this.accounts.get(body.email) === body.password
+          ? withToken(200, { user: { email: body.email } })
+          : send(401, { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+      }
+      const signedIn = request.headers().authorization === `Bearer ${TOKEN}`;
+      if (url.pathname === "/api/auth/sign-out") return send(200, { success: true });
+      if (!signedIn) return send(401, { error: "Sign in again." });
+      if (url.pathname === "/v1/devices") {
+        this.devices.add(DEVICE);
+        return send(201, { deviceId: DEVICE });
+      }
+      if (url.pathname === "/v1/ai/ask") {
+        if (this.ai === "unset") return send(503, { error: "The AI isn't set up on the server yet." });
+        if (this.ai === "busy") return send(503, { error: "The AI is busy. Try again in a minute." });
+        this.askedWith.push({ question: body.question, context: body.context });
+        return send(200, { answer: `Gemini says: ${body.question}` });
+      }
+      // Everything below is about one registered device of this account.
+      if (request.headers()["x-device-id"] !== DEVICE || !this.devices.has(DEVICE)) {
+        return send(401, { error: "This device isn't registered. Sign in again." });
+      }
+      if (url.pathname === "/v1/device") {
+        this.devices.delete(DEVICE);
+        this.reminders.clear();
+        this.endpoint = null;
+        return send(200, { ok: true });
       }
       if (url.pathname === "/v1/push-subscription") {
         this.endpoint = request.method() === "PUT" ? body.endpoint : null;
@@ -67,12 +105,6 @@ export class FakeServer {
         const items = this.inbox;
         this.inbox = [];
         return send(200, { items });
-      }
-      if (url.pathname === "/v1/ai/ask") {
-        if (this.ai === "unset") return send(503, { error: "The AI isn't set up on the server yet." });
-        if (this.ai === "busy") return send(503, { error: "The AI is busy. Try again in a minute." });
-        this.askedWith.push({ question: body.question, context: body.context });
-        return send(200, { answer: `Gemini says: ${body.question}` });
       }
       if (url.pathname === "/v1/test-push") {
         this.inbox.push({ id: `test-${this.calls.length}`, title: "Test: notifications are working.", createdAt: Date.now() });

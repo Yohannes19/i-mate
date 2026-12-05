@@ -1,7 +1,7 @@
-import { api, ApiError, API_URL, clearPairing, getToken, savePairing } from "./api";
+import { api, ApiError, API_URL, clearSession, getSession } from "./api";
 import { isInstalled, isIOS } from "./device";
 
-/** Push notifications: asking permission, subscribing, pairing with the server. */
+/** Push notifications: asking permission, subscribing, and telling the server where to send them. */
 
 export type PushSupport =
   | "ready"
@@ -29,13 +29,13 @@ export function urlBase64ToUint8Array(base64Url: string): Uint8Array<ArrayBuffer
 
 export type EnableResult =
   | { ok: true }
-  | { ok: false; reason: "unsupported" | "denied" | "bad-code" | "unreachable" | "failed"; message: string };
+  | { ok: false; reason: "unsupported" | "denied" | "signed-out" | "unreachable" | "failed"; message: string };
 
 /** Turn notifications on for this device.
  *
  * Order matters on iPhone: permission must be requested straight from the tap that
  * started this, before any network call, or Safari refuses to show the prompt. */
-export async function enableNotifications(pairingCode: string | null): Promise<EnableResult> {
+export async function enableNotifications(): Promise<EnableResult> {
   if (pushSupport() !== "ready") {
     return { ok: false, reason: "unsupported", message: "This device can't receive notifications from here." };
   }
@@ -50,13 +50,8 @@ export async function enableNotifications(pairingCode: string | null): Promise<E
   }
 
   try {
-    let token = await getToken();
-    if (!token) {
-      if (!pairingCode) return { ok: false, reason: "bad-code", message: "Enter your pairing code." };
-      const paired = await api.register(pairingCode.trim());
-      await savePairing(paired.token, paired.deviceId);
-      token = paired.token;
-    }
+    const session = await getSession();
+    if (!session) return { ok: false, reason: "signed-out", message: "Sign in first." };
 
     const { vapidPublicKey } = await api.config();
     const registration = await navigator.serviceWorker.ready;
@@ -69,13 +64,13 @@ export async function enableNotifications(pairingCode: string | null): Promise<E
       await (await registration.pushManager.getSubscription())?.unsubscribe();
       subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     }
-    await api.putSubscription(token, subscription.endpoint);
+    await api.putSubscription(session, subscription.endpoint);
     return { ok: true };
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) {
-        await clearPairing();
-        return { ok: false, reason: "bad-code", message: "That pairing code isn't right." };
+        await clearSession();
+        return { ok: false, reason: "signed-out", message: "Your sign-in has expired. Sign in again." };
       }
       if (error.status === 0) return { ok: false, reason: "unreachable", message: error.message };
       return { ok: false, reason: "failed", message: error.message };
@@ -87,19 +82,19 @@ export async function enableNotifications(pairingCode: string | null): Promise<E
 export async function disableNotifications(): Promise<void> {
   const registration = await navigator.serviceWorker.ready;
   await (await registration.pushManager.getSubscription())?.unsubscribe();
-  const token = await getToken();
-  if (token) await api.deleteSubscription(token).catch(() => {}); // best effort: we are leaving anyway
+  const session = await getSession();
+  if (session) await api.deleteSubscription(session).catch(() => {}); // best effort: we are leaving anyway
 }
 
 export async function sendTestNotification(): Promise<{ ok: true } | { ok: false; message: string }> {
-  const token = await getToken();
-  if (!token) return { ok: false, message: "Turn on notifications first." };
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Turn on notifications first." };
   try {
-    await api.testPush(token);
+    await api.testPush(session);
     return { ok: true };
   } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401) await clearPairing();
+      if (error.status === 401) await clearSession();
       return { ok: false, message: error.message };
     }
     return { ok: false, message: "Couldn't send the test." };
@@ -109,18 +104,18 @@ export async function sendTestNotification(): Promise<{ ok: true } | { ok: false
 export interface NotificationStatus {
   support: PushSupport;
   permission: NotificationPermission | "n/a";
-  paired: boolean;
+  signedIn: boolean;
   subscribed: boolean;
 }
 
 export async function readStatus(): Promise<NotificationStatus> {
   const support = pushSupport();
-  if (support !== "ready") return { support, permission: "n/a", paired: false, subscribed: false };
+  if (support !== "ready") return { support, permission: "n/a", signedIn: false, subscribed: false };
   const registration = await navigator.serviceWorker.ready;
   return {
     support,
     permission: Notification.permission,
-    paired: (await getToken()) !== null,
+    signedIn: (await getSession()) !== null,
     subscribed: (await registration.pushManager.getSubscription()) !== null,
   };
 }

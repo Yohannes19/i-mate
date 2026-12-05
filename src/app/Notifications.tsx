@@ -8,7 +8,8 @@ import {
   type NotificationStatus,
 } from "@/core/push";
 import { queueAllForSync } from "@/modules/reminders/repo";
-import { Sheet } from "./Sheet";
+import { AccountSheet } from "./Account";
+import { useAccountEmail } from "./useAccount";
 
 const BUTTON = "inline-flex h-12 items-center justify-center rounded-lg px-5 text-base font-semibold";
 const PRIMARY = `${BUTTON} bg-primary text-on-primary hover:bg-primary-hover`;
@@ -28,25 +29,29 @@ function useNotificationStatus() {
  * Reminders screen and in Settings. */
 export function NotificationPanel() {
   const { status, refresh } = useNotificationStatus();
-  const [pairing, setPairing] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const account = useAccountEmail();
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Signing in or out changes what this panel can do, so read the state again.
+  useEffect(() => {
+    void refresh();
+  }, [account, refresh]);
+
   if (!status || status.support === "not-configured") return null;
 
-  const on = status.permission === "granted" && status.paired && status.subscribed;
+  const on = status.permission === "granted" && status.signedIn && status.subscribed;
 
-  async function turnOn(code: string | null) {
+  async function turnOn() {
     setBusy(true);
     setMessage(null);
-    const result = await enableNotifications(code);
+    const result = await enableNotifications();
     if (result.ok) {
       await queueAllForSync(); // send existing reminders to the server
       void flushOutbox();
-      setPairing(false);
     } else {
       setMessage({ kind: "error", text: result.message });
-      if (result.reason === "denied") setPairing(false);
     }
     setBusy(false);
     await refresh();
@@ -96,16 +101,24 @@ export function NotificationPanel() {
               Turn on notifications and reminders reach you even when the app is closed. Only each reminder&rsquo;s title and
               time are stored on the server; your expenses and workouts stay on this phone.
             </p>
-            <button
-              type="button"
-              disabled={busy}
-              className={PRIMARY}
-              // No `await` before this: Safari only allows the permission prompt straight from
-              // the tap. Whether the device is paired is already known from `status`.
-              onClick={() => (status.paired ? void turnOn(null) : setPairing(true))}
-            >
-              Turn on notifications
-            </button>
+            {status.signedIn ? (
+              <button
+                type="button"
+                disabled={busy}
+                className={PRIMARY}
+                // No `await` before this: Safari only allows the permission prompt straight from the tap.
+                onClick={() => void turnOn()}
+              >
+                Turn on notifications
+              </button>
+            ) : (
+              <>
+                <p className="text-ink-soft">This needs an account, so the server knows whose reminders to send.</p>
+                <button type="button" className={PRIMARY} onClick={() => setSigningIn(true)}>
+                  Sign in to turn on notifications
+                </button>
+              </>
+            )}
           </>
         )}
 
@@ -139,60 +152,7 @@ export function NotificationPanel() {
         )}
       </div>
 
-      {pairing && <PairingSheet busy={busy} onSubmit={turnOn} error={message?.kind === "error" ? message.text : null} onClose={() => setPairing(false)} />}
+      {signingIn && <AccountSheet onClose={() => setSigningIn(false)} />}
     </section>
-  );
-}
-
-function PairingSheet({
-  busy,
-  error,
-  onSubmit,
-  onClose,
-}: {
-  busy: boolean;
-  error: string | null;
-  onSubmit: (code: string) => void;
-  onClose: () => void;
-}) {
-  const [code, setCode] = useState("");
-  return (
-    <Sheet title="Pair this device" onClose={onClose}>
-      <form
-        className="space-y-4 px-5 py-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit(code);
-        }}
-      >
-        <p className="text-base text-ink-soft">
-          This links your phone to your personalOS server, so it can send reminders. You need the pairing code once per device.
-        </p>
-        <div>
-          <label htmlFor="pairing-code" className="text-base font-medium">
-            Pairing code
-          </label>
-          <input
-            id="pairing-code"
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            aria-invalid={error ? true : undefined}
-            className="num mt-1.5 block h-14 w-full rounded-lg border border-control bg-surface px-4 text-lg"
-          />
-        </div>
-        {error && (
-          <p role="alert" className="rounded-lg border border-accent px-4 py-3 text-base text-accent">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy || !code.trim()} className={`${PRIMARY} h-14 w-full text-lg disabled:opacity-60`}>
-          {busy ? "Connecting…" : "Pair and turn on"}
-        </button>
-      </form>
-    </Sheet>
   );
 }

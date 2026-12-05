@@ -170,7 +170,7 @@ test.describe("the brain", () => {
     await expect(patterns).toContainText("not proof of cause");
   });
 
-  test("with cloud on and the device paired, the question goes to Gemini with the shown summary", async ({ page }) => {
+  test("with cloud on and signed in, the question goes to Gemini with the shown summary", async ({ page }) => {
     await page.goto("/");
     await seed(page, "settings", [{ key: "apiToken", value: TOKEN }]);
     await page.goto("/brain");
@@ -197,12 +197,13 @@ test.describe("the brain", () => {
     await expect(log).toContainText("Expenses"); // and it still answered
   });
 
-  test("cloud on but not paired explains how to pair, and still answers locally", async ({ page }) => {
+  test("cloud on but signed out explains how to sign in, and still answers locally", async ({ page }) => {
     await page.goto("/brain");
     await page.getByLabel("Ask Gemini in the cloud for smarter answers").check();
-    await expect(page.getByText(/isn.t paired with your server yet/)).toBeVisible();
+    await expect(page.getByText(/You.re not signed in/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in from Settings" })).toBeVisible();
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
-    await expect(page.getByRole("log", { name: "Conversation" })).toContainText("isn't paired");
+    await expect(page.getByRole("log", { name: "Conversation" })).toContainText("You're not signed in");
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("Expenses");
     expect(server.askedWith).toHaveLength(0); // nothing was sent
   });

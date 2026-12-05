@@ -17,8 +17,15 @@ export interface Db {
 
 export interface Env {
   DB: Db;
-  /** Secret: the code you type once on a new device to pair it. */
+  /** Secret: the invite code needed to create an account (so strangers can't sign up and
+   * use your server). Keep it private; share it only with people you want to let in. */
   PAIRING_CODE: string;
+  /** Secret (32+ random characters): signs sessions. Created by scripts/make-auth-secret.mjs. */
+  BETTER_AUTH_SECRET: string;
+  /** The public address of this Worker, e.g. https://personalos-api.example.workers.dev. */
+  AUTH_URL: string;
+  /** Set to "open" to let anyone create an account without the invite code. Off by default. */
+  SIGNUP_MODE?: string;
   /** Public VAPID key (base64url), safe to share: the phone needs it to subscribe. */
   VAPID_PUBLIC_KEY: string;
   /** Secret: the matching private key, as a JWK (JSON). */

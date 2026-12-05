@@ -1,4 +1,4 @@
-import { ApiError, api, clearPairing, getToken, type ReminderPayload } from "./api";
+import { ApiError, api, clearSession, getSession, type ReminderPayload } from "./api";
 import { db as defaultDb, type OutboxItem, type PersonalOSDB } from "./db";
 
 /** The outbox: changes that still have to reach the server.
@@ -38,10 +38,10 @@ export async function pendingCount(d: PersonalOSDB = defaultDb): Promise<number>
 }
 
 export type FlushResult =
-  | { status: "idle" } // nothing to do (not paired, or nothing queued)
+  | { status: "idle" } // nothing to do (not signed in, or nothing queued)
   | { status: "done"; sent: number }
   | { status: "retry"; sent: number } // the network or server was unavailable
-  | { status: "unpaired" }; // the server no longer knows this device
+  | { status: "signed-out" }; // the server rejected this device's sign-in
 
 let running: Promise<FlushResult> | null = null;
 
@@ -57,8 +57,8 @@ export function flushOutbox(d: PersonalOSDB = defaultDb): Promise<FlushResult> {
 }
 
 async function doFlush(d: PersonalOSDB): Promise<FlushResult> {
-  const token = await getToken(d);
-  if (!token) return { status: "idle" };
+  const session = await getSession(d);
+  if (!session) return { status: "idle" };
 
   let sent = 0;
   for (;;) {
@@ -66,9 +66,9 @@ async function doFlush(d: PersonalOSDB): Promise<FlushResult> {
     if (!item) return sent === 0 ? { status: "idle" } : { status: "done", sent };
     try {
       if (item.kind === "reminder.upsert") {
-        await api.putReminder(token, item.entityId, JSON.parse(item.payload) as ReminderPayload);
+        await api.putReminder(session, item.entityId, JSON.parse(item.payload) as ReminderPayload);
       } else {
-        await api.deleteReminder(token, item.entityId);
+        await api.deleteReminder(session, item.entityId);
       }
       await d.outbox.delete(item.id!);
       sent++;
@@ -77,8 +77,8 @@ async function doFlush(d: PersonalOSDB): Promise<FlushResult> {
       if (error.status === 401) {
         // The server doesn't recognise this device any more (re-paired elsewhere,
         // or the database was reset). Forget the stale token; keep the queue.
-        await clearPairing(d);
-        return { status: "unpaired" };
+        await clearSession(d);
+        return { status: "signed-out" };
       }
       if (error.transient) {
         await d.outbox.update(item.id!, { attempts: item.attempts + 1 });

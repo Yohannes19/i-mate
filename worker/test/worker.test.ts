@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authenticate, registerDevice, secretsMatch, sha256Hex } from "../src/auth";
-import { handle } from "../src/index";
+import { secretsMatch } from "../src/auth";
 import { createVapidJwt, sendPush, type Vapid } from "../src/push";
 import {
   claimInbox,
@@ -12,7 +11,7 @@ import {
   validateReminder,
 } from "../src/reminders";
 import type { Db } from "../src/env";
-import { addDevice, addReminder, createTestDb, DAY, HOUR, makeEnv, NOW } from "./helpers";
+import { addDevice, addReminder, createTestDb, DAY, HOUR, makeCall, makeEnv, NOW, signedInDevice } from "./helpers";
 import type { DatabaseSync } from "node:sqlite";
 
 let db: Db;
@@ -26,33 +25,7 @@ const count = (table: string) => (raw.prepare(`SELECT COUNT(*) AS n FROM ${table
 const reminder = (id = "reminder-1") =>
   raw.prepare("SELECT * FROM reminders WHERE id = ?").get(id) as { status: string; due_at: number } | undefined;
 
-describe("pairing and authentication", () => {
-  it("refuses a wrong pairing code and creates nothing", async () => {
-    const { env } = await makeEnv(db);
-    await expect(registerDevice(db, env, "guess", NOW)).rejects.toMatchObject({ status: 401 });
-    await expect(registerDevice(db, env, undefined, NOW)).rejects.toMatchObject({ status: 401 });
-    expect(count("devices")).toBe(0);
-  });
-
-  it("pairs with the right code, and stores only a hash of the token", async () => {
-    const { env } = await makeEnv(db);
-    const { deviceId, token } = await registerDevice(db, env, env.PAIRING_CODE, NOW);
-    const stored = raw.prepare("SELECT token_hash FROM devices WHERE id = ?").get(deviceId) as { token_hash: string };
-    expect(stored.token_hash).toBe(await sha256Hex(token));
-    expect(stored.token_hash).not.toContain(token);
-  });
-
-  it("recognises a paired device by its token, and rejects everything else", async () => {
-    const { env } = await makeEnv(db);
-    const { deviceId, token } = await registerDevice(db, env, env.PAIRING_CODE, NOW);
-    const req = (auth?: string) =>
-      new Request("https://x.test/", { headers: auth ? { authorization: auth } : {} });
-    expect((await authenticate(db, req(`Bearer ${token}`), NOW)).id).toBe(deviceId);
-    await expect(authenticate(db, req(), NOW)).rejects.toMatchObject({ status: 401 });
-    await expect(authenticate(db, req("Bearer nope"), NOW)).rejects.toMatchObject({ status: 401 });
-    await expect(authenticate(db, req(`Basic ${token}`), NOW)).rejects.toMatchObject({ status: 401 });
-  });
-
+describe("comparing secrets", () => {
   it("compares secrets exactly", async () => {
     expect(await secretsMatch("abc", "abc")).toBe(true);
     expect(await secretsMatch("abc", "abd")).toBe(false);
@@ -304,66 +277,61 @@ describe("push (VAPID)", () => {
 });
 
 describe("the HTTP API", () => {
-  async function call(env: Awaited<ReturnType<typeof makeEnv>>["env"], method: string, path: string, body?: unknown, token?: string, origin?: string) {
-    const headers: Record<string, string> = { "content-type": "application/json" };
-    if (token) headers.authorization = `Bearer ${token}`;
-    if (origin) headers.origin = origin;
-    return handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env, NOW);
-  }
+  const setup = async () => {
+    const { env } = await makeEnv(db);
+    const call = makeCall(env, raw);
+    return { env, call, ...(await signedInDevice(call, env)) };
+  };
 
   it("serves the public key without a login (the phone needs it to subscribe)", async () => {
     const { env } = await makeEnv(db);
-    const res = await call(env, "GET", "/v1/config");
+    const res = await makeCall(env, raw)("GET", "/v1/config");
     expect(await res.json()).toEqual({ vapidPublicKey: env.VAPID_PUBLIC_KEY });
   });
 
-  it("requires a paired device for everything else", async () => {
+  it("requires a signed-in user and a registered device for everything else", async () => {
     const { env } = await makeEnv(db);
-    for (const [method, path] of [["PUT", "/v1/reminders/abcdefgh"], ["POST", "/v1/inbox/claim"], ["POST", "/v1/test-push"], ["PUT", "/v1/push-subscription"]]) {
-      await expect(call(env, method, path, {})).rejects.toMatchObject({ status: 401 });
+    const call = makeCall(env, raw);
+    for (const [method, path] of [["PUT", "/v1/reminders/abcdefgh"], ["POST", "/v1/inbox/claim"], ["POST", "/v1/test-push"], ["PUT", "/v1/push-subscription"], ["POST", "/v1/devices"], ["POST", "/v1/ai/ask"]]) {
+      await expect(call(method, path, {})).rejects.toMatchObject({ status: 401 });
     }
   });
 
-  it("walks the whole flow: pair, subscribe, add a reminder, fire it, collect it", async () => {
-    const { env } = await makeEnv(db);
-    const paired = await (await call(env, "POST", "/v1/register", { pairingCode: env.PAIRING_CODE })).json() as { token: string };
-    const t = paired.token;
-    await call(env, "PUT", "/v1/push-subscription", { endpoint: "https://push.example.test/abc" }, t);
-    await call(env, "PUT", "/v1/reminders/reminder-abc", { title: "Stretch", dueAt: NOW - 1000, repeat: "none", timezone: "Europe/Berlin" }, t);
+  it("walks the whole flow: sign up, register, subscribe, add a reminder, fire it, collect it", async () => {
+    const { call, creds } = await setup();
+    await call("PUT", "/v1/push-subscription", { endpoint: "https://push.example.test/abc" }, creds);
+    await call("PUT", "/v1/reminders/reminder-abc", { title: "Stretch", dueAt: NOW - 1000, repeat: "none", timezone: "Europe/Berlin" }, creds);
     await fireDue(db, NOW, async () => "sent");
-    const inbox = await (await call(env, "POST", "/v1/inbox/claim", undefined, t)).json() as { items: { title: string }[] };
+    const inbox = (await (await call("POST", "/v1/inbox/claim", undefined, creds)).json()) as { items: { title: string }[] };
     expect(inbox.items.map((i) => i.title)).toEqual(["Stretch"]);
-    expect((await (await call(env, "POST", "/v1/inbox/claim", undefined, t)).json() as { items: unknown[] }).items).toEqual([]);
+    expect(((await (await call("POST", "/v1/inbox/claim", undefined, creds)).json()) as { items: unknown[] }).items).toEqual([]);
   });
 
   it("rejects an invalid push address and an invalid reminder with a clear message", async () => {
-    const { env } = await makeEnv(db);
-    const { token } = await (await call(env, "POST", "/v1/register", { pairingCode: env.PAIRING_CODE })).json() as { token: string };
-    await expect(call(env, "PUT", "/v1/push-subscription", { endpoint: "http://insecure.test" }, token)).rejects.toMatchObject({ status: 422 });
-    await expect(call(env, "PUT", "/v1/reminders/abcdefgh", { title: "" }, token)).rejects.toMatchObject({ status: 422 });
-    await expect(call(env, "PUT", "/v1/reminders/../etc", { title: "x" }, token)).rejects.toMatchObject({ status: 404 });
+    const { call, creds } = await setup();
+    await expect(call("PUT", "/v1/push-subscription", { endpoint: "http://insecure.test" }, creds)).rejects.toMatchObject({ status: 422 });
+    await expect(call("PUT", "/v1/reminders/abcdefgh", { title: "" }, creds)).rejects.toMatchObject({ status: 422 });
+    await expect(call("PUT", "/v1/reminders/../etc", { title: "x" }, creds)).rejects.toMatchObject({ status: 404 });
   });
 
   it("test-push needs a push address first, and sends a real wake-up when it has one", async () => {
-    const { env } = await makeEnv(db);
-    const { token } = await (await call(env, "POST", "/v1/register", { pairingCode: env.PAIRING_CODE })).json() as { token: string };
-    await expect(call(env, "POST", "/v1/test-push", undefined, token)).rejects.toMatchObject({ status: 409 });
+    const { call, creds } = await setup();
+    await expect(call("POST", "/v1/test-push", undefined, creds)).rejects.toMatchObject({ status: 409 });
 
-    await call(env, "PUT", "/v1/push-subscription", { endpoint: "https://push.example.test/abc" }, token);
+    await call("PUT", "/v1/push-subscription", { endpoint: "https://push.example.test/abc" }, creds);
     const fetchSpy = vi.fn(async () => new Response(null, { status: 201 }));
     vi.stubGlobal("fetch", fetchSpy);
-    expect(await (await call(env, "POST", "/v1/test-push", undefined, token)).json()).toEqual({ result: "sent" });
+    expect(await (await call("POST", "/v1/test-push", undefined, creds)).json()).toEqual({ result: "sent" });
     expect(fetchSpy).toHaveBeenCalledOnce();
-    const inbox = await (await call(env, "POST", "/v1/inbox/claim", undefined, token)).json() as { items: { title: string }[] };
+    const inbox = (await (await call("POST", "/v1/inbox/claim", undefined, creds)).json()) as { items: { title: string }[] };
     expect(inbox.items[0].title).toMatch(/Test/);
   });
 
   it("an expired push permission is reported so the app can ask again", async () => {
-    const { env } = await makeEnv(db);
-    const { token } = await (await call(env, "POST", "/v1/register", { pairingCode: env.PAIRING_CODE })).json() as { token: string };
-    await call(env, "PUT", "/v1/push-subscription", { endpoint: "https://push.example.test/abc" }, token);
+    const { call, creds } = await setup();
+    await call("PUT", "/v1/push-subscription", { endpoint: "https://push.example.test/abc" }, creds);
     vi.stubGlobal("fetch", async () => new Response(null, { status: 410 }));
-    await expect(call(env, "POST", "/v1/test-push", undefined, token)).rejects.toMatchObject({ status: 410 });
+    await expect(call("POST", "/v1/test-push", undefined, creds)).rejects.toMatchObject({ status: 410 });
     expect((raw.prepare("SELECT push_endpoint FROM devices").get() as { push_endpoint: string | null }).push_endpoint).toBeNull();
   });
 });

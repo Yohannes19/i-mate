@@ -16,7 +16,7 @@ export type CloudAnswer = { ok: true; text: string } | { ok: false; message: str
 export async function askCloud(question: string, context: string): Promise<CloudAnswer> {
   if (!API_URL) return { ok: false, message: "The server address isn't set up." };
   const token = await getToken();
-  if (!token) return { ok: false, message: "This device isn't paired with your server yet. Pair it from Reminders, Turn on notifications." };
+  if (!token) return { ok: false, message: "You're not signed in. Sign in from Settings to use the cloud AI." };
   try {
     return { ok: true, text: (await api.askAi(token, question, context)).answer };
   } catch (error) {

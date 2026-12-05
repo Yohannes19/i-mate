@@ -33,7 +33,7 @@ export function BrainPage() {
   // The switch moves the instant it is tapped; saving it takes a moment longer.
   const [chosenCloud, setChosenCloud] = useState<boolean | null>(null);
   const cloudOn = chosenCloud ?? storedCloud;
-  const paired = useLiveQuery(async () => (await getToken()) !== null, []);
+  const signedIn = useLiveQuery(async () => (await getToken()) !== null, []);
   // Re-read the modules when any table changes, so "what I can see" is never stale.
   const version = useLiveQuery(
     async () => (await Promise.all([db.expenses.count(), db.workouts.count(), db.journal.count(), db.reminders.count()])).join(","),
@@ -101,10 +101,9 @@ export function BrainPage() {
             Ask Gemini in the cloud for smarter answers
           </label>
         )}
-        {cloudOn && paired === false && (
+        {cloudOn && signedIn === false && (
           <p className="mt-2 text-ink-soft">
-            This device isn&rsquo;t paired with your server yet. <Link to="/reminders" className="underline underline-offset-4">Pair it from Reminders</Link>, then ask again.
-          </p>
+            You&rsquo;re not signed in. <Link to="/settings" className="underline underline-offset-4">Sign in from Settings</Link>, then ask again.</p>
         )}
         {cloudOn && <p className="mt-2 text-ink-soft">Each question sends the summary under &ldquo;What the Brain can see&rdquo; plus your question to your server, which asks Google&rsquo;s Gemini. Nothing else is sent. On Google&rsquo;s free tier, Google&rsquo;s terms may allow it to use this text to improve its products, so keep the switch off if that matters to you.</p>}
       </section>

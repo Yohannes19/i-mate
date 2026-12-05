@@ -80,13 +80,25 @@ never leave the device.
 - Repeats are computed on the wall clock in the reminder's own time zone (`src/core/zoned.ts`),
   so "every day at 09:00" stays 09:00 across daylight saving. The phone and the server use the same function.
 - Changes made offline wait in an outbox (`src/core/outbox.ts`) and are sent when the phone is back online.
-- **Pairing:** the server has one secret pairing code (Worker secret `PAIRING_CODE`). Entering it
-  once on a device gives that device its own random token; only a hash of the token is stored.
-  Tokens and the pairing code are never included in backups.
+- **Accounts** ([Better Auth](https://www.better-auth.com), running inside the Worker, data in D1). The app works
+  fully without one; an account is only needed for reminders that arrive while the app is closed and for the
+  cloud AI. Email + password (at least 10 characters). Creating an account needs the **invite code** (Worker secret
+  `PAIRING_CODE`, kept under its old name): only people you give it to can sign up. Set `SIGNUP_MODE = "open"` to
+  drop that check. Signing in gives the device a bearer token (kept in the local database) and registers it as a
+  *device* of the account; the app and the service worker send `Authorization: Bearer ...` plus `x-device-id`.
+  Sessions last 90 days and renew when used. Sign-in attempts are rate limited in D1 (5 per minute per address).
+  Tokens and the account email are never included in backups. **Not built yet:** email verification and
+  "forgot password" (they need an email provider). To remove an account:
+  `npx wrangler d1 execute personalos-db --remote --command "DELETE FROM user WHERE email = 'x@y.z'"` (devices,
+  reminders and AI counts go with it).
 - **iPhone:** push works only for the app installed to the Home Screen (iOS 16.4+). Android: Chrome/Edge.
 
 Deploy the server with `npm run deploy:worker`. First-time secrets: `node scripts/make-vapid.mjs`
-(this also creates NEW push keys, so every device must turn notifications on again).
+(creates the push keys and the invite code; running it again makes NEW push keys, so every device must turn
+notifications on again), `node scripts/make-auth-secret.mjs` (signs sessions; running it again signs everyone out)
+and, for the cloud AI, `npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml`. **Never paste a key
+into `wrangler.toml` or any tracked file**: a test (`worker/test/no-secrets.test.ts`) fails if one is found.
+Database changes: `npx wrangler d1 migrations apply personalos-db --remote --config worker/wrangler.toml`.
 Server tests: `npx vitest run worker`. Modules reference each other's things with an
 `EntityRef` and `registerLinkResolver` (`src/modules/links.ts`), so they never import each other.
 

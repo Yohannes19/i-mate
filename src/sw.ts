@@ -29,11 +29,12 @@ interface Waiting {
 
 async function fetchWaiting(): Promise<Waiting[]> {
   try {
-    const token = (await db.settings.get("apiToken"))?.value;
-    if (!API_URL || typeof token !== "string") return [];
+    // The same sign-in the app uses: the account's token, and which of its devices this is.
+    const [token, deviceId] = (await Promise.all([db.settings.get("apiToken"), db.settings.get("deviceId")])).map((r) => r?.value);
+    if (!API_URL || typeof token !== "string" || typeof deviceId !== "string") return [];
     const response = await fetch(`${API_URL}/v1/inbox/claim`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, "x-device-id": deviceId },
     });
     if (!response.ok) return [];
     return ((await response.json()) as { items: Waiting[] }).items;

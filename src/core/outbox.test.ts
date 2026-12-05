@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 const payload = (title: string) => ({ title, dueAt: 1_800_000_000_000, repeat: "none", anchorDay: null, timezone: "Europe/Berlin" });
-const pair = () => apiModule.savePairing("token-1", "device-1", db);
+const signIn = () => apiModule.saveSession("token-1", "device-1", "me@example.test", db);
 const kinds = async () => (await db.outbox.orderBy("id").toArray()).map((i) => `${i.kind}:${i.entityId}`);
 
 describe("queuing", () => {
@@ -41,7 +41,7 @@ describe("sending", () => {
   });
 
   it("sends everything in order and empties the queue", async () => {
-    await pair();
+    await signIn();
     await enqueueUpsert("r1", payload("a"), db);
     await enqueueUpsert("r2", payload("b"), db);
     await enqueueDelete("r3", db);
@@ -54,7 +54,7 @@ describe("sending", () => {
   });
 
   it("when the network fails it stops, keeps the change, and counts the attempt", async () => {
-    await pair();
+    await signIn();
     await enqueueUpsert("r1", payload("a"), db);
     await enqueueUpsert("r2", payload("b"), db);
     vi.spyOn(apiModule.api, "putReminder").mockRejectedValue(new ApiError(0, "offline"));
@@ -64,7 +64,7 @@ describe("sending", () => {
   });
 
   it("a server error is retried later too", async () => {
-    await pair();
+    await signIn();
     await enqueueUpsert("r1", payload("a"), db);
     vi.spyOn(apiModule.api, "putReminder").mockRejectedValue(new ApiError(503, "down"));
     expect((await flushOutbox(db)).status).toBe("retry");
@@ -72,7 +72,7 @@ describe("sending", () => {
   });
 
   it("sends what it can and stops at the first failure, preserving order", async () => {
-    await pair();
+    await signIn();
     await enqueueUpsert("r1", payload("a"), db);
     await enqueueUpsert("r2", payload("b"), db);
     vi.spyOn(apiModule.api, "putReminder")
@@ -83,7 +83,7 @@ describe("sending", () => {
   });
 
   it("drops a change the server permanently refuses, so it can't block the rest", async () => {
-    await pair();
+    await signIn();
     await enqueueUpsert("bad", payload("a"), db);
     await enqueueUpsert("good", payload("b"), db);
     vi.spyOn(apiModule.api, "putReminder").mockImplementation(async (_t, id) => {
@@ -93,17 +93,17 @@ describe("sending", () => {
     expect(await pendingCount(db)).toBe(0);
   });
 
-  it("forgets a token the server rejects (401) but keeps the queue for re-pairing", async () => {
-    await pair();
+  it("forgets a token the server rejects (401) but keeps the queue until the person signs in again", async () => {
+    await signIn();
     await enqueueUpsert("r1", payload("a"), db);
     vi.spyOn(apiModule.api, "putReminder").mockRejectedValue(new ApiError(401, "no"));
-    expect(await flushOutbox(db)).toEqual({ status: "unpaired" });
+    expect(await flushOutbox(db)).toEqual({ status: "signed-out" });
     expect(await apiModule.getToken(db)).toBeNull();
     expect(await pendingCount(db)).toBe(1);
   });
 
   it("two flushes at once do not send anything twice", async () => {
-    await pair();
+    await signIn();
     await enqueueUpsert("r1", payload("a"), db);
     const put = vi.spyOn(apiModule.api, "putReminder").mockImplementation(async () => {
       await new Promise((r) => setTimeout(r, 20));

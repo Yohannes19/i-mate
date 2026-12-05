@@ -3,6 +3,8 @@
 name = "personalos-api"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+# Better Auth uses a few Node built-ins.
+compatibility_flags = ["nodejs_compat"]
 
 # Wakes the Worker every minute to fire whatever reminders are due.
 [triggers]
@@ -16,9 +18,12 @@ migrations_dir = "migrations"
 
 # Public settings (safe to commit). The secrets, PAIRING_CODE and VAPID_PRIVATE_JWK,
 # live in Cloudflare's secret store and are set by scripts/make-vapid.mjs.
+# BETTER_AUTH_SECRET (signs sign-in sessions) is set by scripts/make-auth-secret.mjs.
 [vars]
 VAPID_PUBLIC_KEY = "BA_ZyKqyGdzT-CNdV6pdF1FZQ3TtUDj3Bsgnb3aot5-hJsd8C4KfL35jfksF658okZ1nlynMVZORDzlXZQLbmj0"
 VAPID_SUBJECT = "https://personalos-2v9.pages.dev"
+# This Worker's own public address: Better Auth builds its links and checks origins against it.
+AUTH_URL = "https://personalos-api.joeabrha.workers.dev"
 # Websites allowed to call this API from a browser (the live app, and local testing).
 # Which Gemini model answers "ask the Brain", and how many questions a device may ask per day.
 # The API key itself is a secret: `npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml`.

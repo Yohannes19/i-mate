@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as apiModule from "./api";
-import { ApiError, clearPairing, getToken, savePairing } from "./api";
+import { ApiError, clearSession, getSession, getToken, saveSession } from "./api";
 import { enableNotifications, pushSupport, sendTestNotification, urlBase64ToUint8Array } from "./push";
 
 interface FakeSub { endpoint: string; unsubscribe: () => Promise<boolean> }
@@ -41,15 +41,17 @@ function stubBrowser(opts: { ios?: boolean; installed?: boolean; permission?: No
 
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await clearPairing();
+  await clearSession();
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const SESSION = { token: "t1", deviceId: "d1" };
+const signIn = () => saveSession(SESSION.token, SESSION.deviceId, "me@example.test");
+
 const mockApi = () => {
-  const register = vi.spyOn(apiModule.api, "register").mockImplementation(async () => (void 0, { deviceId: "d1", token: "t1" }));
   const config = vi.spyOn(apiModule.api, "config").mockResolvedValue({ vapidPublicKey: "AQIDBAUGBwgJ" });
   const put = vi.spyOn(apiModule.api, "putSubscription").mockResolvedValue(undefined as never);
-  return { register, config, put };
+  return { config, put };
 };
 
 describe("support", () => {
@@ -75,99 +77,92 @@ describe("support", () => {
 describe("turning notifications on", () => {
   it("asks permission FIRST, before any network call (iPhone insists on this)", async () => {
     const { order } = stubBrowser();
-    const { register, config, put } = mockApi();
-    register.mockImplementation(async () => (order.push("register"), { deviceId: "d1", token: "t1" }));
+    await signIn();
+    const { config, put } = mockApi();
     config.mockImplementation(async () => (order.push("config"), { vapidPublicKey: "AQIDBAUGBwgJ" }));
     put.mockImplementation(async () => void order.push("putSubscription"));
-    expect(await enableNotifications("code")).toEqual({ ok: true });
-    expect(order).toEqual(["permission", "register", "config", "subscribe", "putSubscription"]);
+    expect(await enableNotifications()).toEqual({ ok: true });
+    expect(order).toEqual(["permission", "config", "subscribe", "putSubscription"]);
   });
 
   it("stops at once if permission is refused, touching nothing", async () => {
     stubBrowser({ permission: "denied" });
-    const { register, put } = mockApi();
-    const result = await enableNotifications("code");
-    expect(result).toMatchObject({ ok: false, reason: "denied" });
-    expect(register).not.toHaveBeenCalled();
+    await signIn();
+    const { config, put } = mockApi();
+    expect(await enableNotifications()).toMatchObject({ ok: false, reason: "denied" });
+    expect(config).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
-    expect(await getToken()).toBeNull();
   });
 
   it("refuses to proceed on an iPhone that hasn't installed the app", async () => {
     stubBrowser({ ios: true, installed: false });
-    const { register } = mockApi();
-    expect(await enableNotifications("code")).toMatchObject({ ok: false, reason: "unsupported" });
+    await signIn();
+    const { put } = mockApi();
+    expect(await enableNotifications()).toMatchObject({ ok: false, reason: "unsupported" });
     expect(Notification.requestPermission).not.toHaveBeenCalled();
-    expect(register).not.toHaveBeenCalled();
-  });
-
-  it("needs a pairing code the first time", async () => {
-    stubBrowser();
-    mockApi();
-    expect(await enableNotifications(null)).toMatchObject({ ok: false, reason: "bad-code" });
-  });
-
-  it("a wrong pairing code is reported plainly and leaves no pairing behind", async () => {
-    stubBrowser();
-    const { register, put } = mockApi();
-    register.mockRejectedValue(new ApiError(401, "That pairing code isn't right."));
-    expect(await enableNotifications("wrong")).toMatchObject({ ok: false, reason: "bad-code" });
-    expect(await getToken()).toBeNull();
     expect(put).not.toHaveBeenCalled();
   });
 
-  it("stores the pairing, and reuses it next time without asking for the code again", async () => {
+  it("needs a signed-in account, and sends nothing without one", async () => {
     stubBrowser();
-    const { register } = mockApi();
-    await enableNotifications("code");
-    expect(await getToken()).toBe("t1");
-    stubBrowser();
-    await enableNotifications(null);
-    expect(register).toHaveBeenCalledTimes(1);
+    const { put } = mockApi();
+    expect(await enableNotifications()).toMatchObject({ ok: false, reason: "signed-out", message: "Sign in first." });
+    expect(put).not.toHaveBeenCalled();
   });
 
-  it("subscribes with the server's key and sends the address to the server", async () => {
-    const { subscribe } = stubBrowser();
+  it("an expired sign-in is reported plainly and forgotten, so the person is asked to sign in again", async () => {
+    stubBrowser();
+    await signIn();
     const { put } = mockApi();
-    await enableNotifications("code");
+    put.mockRejectedValue(new ApiError(401, "Sign in again."));
+    expect(await enableNotifications()).toMatchObject({ ok: false, reason: "signed-out", message: "Your sign-in has expired. Sign in again." });
+    expect(await getSession()).toBeNull();
+    expect(await getToken()).toBeNull();
+  });
+
+  it("subscribes with the server's key and sends the address under this device's session", async () => {
+    const { subscribe } = stubBrowser();
+    await signIn();
+    const { put } = mockApi();
+    await enableNotifications();
     const options = subscribe.mock.calls[0][0] as { userVisibleOnly: boolean; applicationServerKey: Uint8Array };
     expect(options.userVisibleOnly).toBe(true);
     expect(options.applicationServerKey).toBeInstanceOf(Uint8Array);
-    expect(put).toHaveBeenCalledWith("t1", "https://push.example.test/sub-1");
+    expect(put).toHaveBeenCalledWith(SESSION, "https://push.example.test/sub-1");
   });
 
   it("replaces an old subscription made with a different key", async () => {
-    const stale = { endpoint: "https://push.example.test/old", unsubscribe: vi.fn(async () => true) };
     stubBrowser({ existing: null, subscribeFails: 1 });
+    await signIn();
     mockApi();
     // The first subscribe fails (old key), the second succeeds.
-    expect(await enableNotifications("code")).toEqual({ ok: true });
-    expect(stale.unsubscribe).not.toHaveBeenCalled(); // (nothing to remove in this stub)
+    expect(await enableNotifications()).toEqual({ ok: true });
   });
 
   it("reports an unreachable server as such", async () => {
     stubBrowser();
-    const { register } = mockApi();
-    register.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
-    expect(await enableNotifications("code")).toMatchObject({ ok: false, reason: "unreachable" });
+    await signIn();
+    const { config } = mockApi();
+    config.mockRejectedValue(new ApiError(0, "Can't reach the server. Check your connection."));
+    expect(await enableNotifications()).toMatchObject({ ok: false, reason: "unreachable" });
   });
 });
 
 describe("test notification", () => {
-  it("needs the device to be paired", async () => {
+  it("needs the device to be signed in", async () => {
     expect(await sendTestNotification()).toMatchObject({ ok: false });
   });
-  it("asks the server to send one", async () => {
-    await savePairing("t1", "d1");
+  it("asks the server to send one, as this device", async () => {
+    await signIn();
     const test = vi.spyOn(apiModule.api, "testPush").mockResolvedValue({ result: "sent" });
     expect(await sendTestNotification()).toEqual({ ok: true });
-    expect(test).toHaveBeenCalledWith("t1");
+    expect(test).toHaveBeenCalledWith(SESSION);
   });
-  it("forgets a pairing the server rejects", async () => {
-    await savePairing("t1", "d1");
+  it("forgets a sign-in the server rejects", async () => {
+    await signIn();
     vi.spyOn(apiModule.api, "testPush").mockRejectedValue(new ApiError(401, "Sign in again"));
     await sendTestNotification();
-    expect(await getToken()).toBeNull();
+    expect(await getSession()).toBeNull();
   });
 });
 

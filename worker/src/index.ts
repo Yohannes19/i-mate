@@ -1,5 +1,5 @@
 import { answerQuestion, type AiClient, geminiClient } from "./ai";
-import { authenticate, registerDevice } from "./auth";
+import { authFor, checkInvite, createDevice, deleteDevice, getCaller, requireDevice, type Auth } from "./auth";
 import type { Env, ExecutionContext, ScheduledController } from "./env";
 import { corsHeaders, HttpError, json, readJson } from "./http";
 import { sendPush, type Vapid } from "./push";
@@ -23,7 +23,7 @@ export async function handle(
   request: Request,
   env: Env,
   now = Date.now(),
-  deps: { makeAiClient?: (apiKey: string) => AiClient } = {},
+  deps: { makeAiClient?: (apiKey: string) => AiClient; authDatabase?: unknown; auth?: Auth } = {},
 ): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -32,15 +32,35 @@ export async function handle(
 
   if (method === "OPTIONS") return new Response(null, { status: 204 });
 
-  // Public: the phone needs the public key to subscribe, and a way to pair.
+  // Public: the phone needs the public key to subscribe.
   if (method === "GET" && path === "/v1/config") return json({ vapidPublicKey: env.VAPID_PUBLIC_KEY });
-  if (method === "POST" && path === "/v1/register") {
-    const body = (await readJson(request)) as { pairingCode?: unknown };
-    return json(await registerDevice(db, env, body.pairingCode, now), 201);
+
+  // Accounts: sign up, sign in, sign out and so on are Better Auth's. Creating one needs the invite code.
+  const auth = deps.auth ?? authFor((deps.authDatabase ?? env.DB) as never, env);
+  if (path.startsWith("/api/auth/")) {
+    if (method === "POST" && path === "/api/auth/sign-up/email") await checkInvite(env, request);
+    return auth.handler(request);
   }
 
-  // Everything below needs a paired device.
-  const device = await authenticate(db, request, now);
+  // Everything below needs a signed-in user.
+  const caller = await getCaller(auth, request);
+
+  // Register this phone or browser as one of the user's devices.
+  if (method === "POST" && path === "/v1/devices") return json(await createDevice(db, caller.userId, now), 201);
+
+  // "Ask the Brain" belongs to the person, not to a device.
+  if (method === "POST" && path === "/v1/ai/ask") {
+    const body = await readJson(request, 12_000);
+    return json(await answerQuestion(env, db, caller.userId, body, now, deps.makeAiClient ?? geminiClient));
+  }
+
+  // Everything below is about one particular device of this user.
+  const device = await requireDevice(db, caller.userId, request, now);
+
+  if (method === "DELETE" && path === "/v1/device") {
+    await deleteDevice(db, caller.userId, device.id);
+    return json({ ok: true });
+  }
 
   if (method === "PUT" && path === "/v1/push-subscription") {
     const { endpoint } = (await readJson(request)) as { endpoint?: unknown };
@@ -80,12 +100,6 @@ export async function handle(
       throw new HttpError(410, "This device's notification permission has expired. Turn them on again.");
     }
     return json({ result });
-  }
-
-  // "Ask the Brain": a question plus a summary of the person's modules (see ai.ts).
-  if (method === "POST" && path === "/v1/ai/ask") {
-    const body = await readJson(request, 12_000);
-    return json(await answerQuestion(env, db, device.id, body, now, deps.makeAiClient ?? geminiClient));
   }
 
   throw new HttpError(404, "Not found.");

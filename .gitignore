@@ -27,3 +27,9 @@ dist-ssr
 /test-results/
 /playwright-report/
 .wrangler/
+
+# Local secrets: never commit these (wrangler reads .dev.vars for local runs)
+.dev.vars
+.dev.vars.*
+.env.local
+.env.*.local

@@ -39,7 +39,9 @@ export function corsHeaders(request: Request, allowed: string): Record<string, s
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-headers": "authorization, content-type, x-device-id, x-invite-code",
+    // The browser may only read the sign-in token from this header if we say so.
+    "access-control-expose-headers": "set-auth-token",
     "access-control-max-age": "86400",
     vary: "origin",
   };

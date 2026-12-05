@@ -61,7 +61,7 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
 }
 
 /** Settings that belong to one device and must not travel in a backup. */
-export const DEVICE_ONLY_SETTINGS = ["apiToken", "deviceId"];
+export const DEVICE_ONLY_SETTINGS = ["apiToken", "deviceId", "accountEmail"];
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);

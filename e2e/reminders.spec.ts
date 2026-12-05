@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { FakeServer, GOOD_CODE, TOKEN, stubPush } from "./fakeServer";
+import { EMAIL, FakeServer, GOOD_CODE, PASSWORD, TOKEN, stubPush } from "./fakeServer";
 import { logSet, startWorkout } from "./helpers";
 
 let server: FakeServer;
@@ -20,11 +20,24 @@ async function addReminder(page: Page, title: string, quick = "In 1 hour") {
   await expect(sheet).toHaveCount(0);
 }
 
-async function turnOn(page: Page, code = GOOD_CODE) {
+/** Fill in and submit the account sheet (opened from "Sign in to turn on notifications"). */
+async function account(page: Page, { create = true, email = EMAIL, password = PASSWORD, invite = GOOD_CODE } = {}) {
+  await page.getByRole("button", { name: "Sign in to turn on notifications" }).click();
+  const sheet = page.getByRole("dialog", { name: "Sign in" });
+  if (create) await sheet.getByRole("button", { name: "Create an account instead" }).click();
+  const open = page.getByRole("dialog", { name: create ? "Create an account" : "Sign in" });
+  await open.getByLabel("Email").fill(email);
+  await open.getByLabel("Password").fill(password);
+  if (create) await open.getByLabel("Invite code").fill(invite);
+  await open.getByRole("button", { name: create ? "Create account" : "Sign in", exact: true }).click();
+  return open;
+}
+
+/** The whole way in: create an account, then turn notifications on. */
+async function turnOn(page: Page) {
+  const sheet = await account(page);
+  await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Turn on notifications" }).click();
-  const pair = page.getByRole("dialog", { name: "Pair this device" });
-  await pair.getByLabel("Pairing code").fill(code);
-  await pair.getByRole("button", { name: "Pair and turn on" }).click();
 }
 
 test.describe("reminders", () => {
@@ -111,24 +124,51 @@ test.describe("notifications and the server", () => {
     await page.goto("/reminders");
   });
 
-  test("a wrong pairing code is refused, plainly", async ({ page }) => {
-    await turnOn(page, "wrong");
-    await expect(page.getByRole("dialog", { name: "Pair this device" }).getByRole("alert")).toHaveText("That pairing code isn't right.");
+  test("a wrong invite code is refused, plainly, and no account is made", async ({ page }) => {
+    const sheet = await account(page, { invite: "wrong" });
+    await expect(sheet.getByRole("alert")).toHaveText("That invite code isn't right.");
+    expect(server.accounts.size).toBe(0);
     expect(server.endpoint).toBeNull();
   });
 
-  test("pairing turns notifications on, and existing reminders are sent to the server", async ({ page }) => {
-    await addReminder(page, "Before pairing"); // made while not paired: stays on the phone
+  test("a weak password or bad email is caught before the server is asked", async ({ page }) => {
+    const sheet = await account(page, { password: "short" });
+    await expect(sheet.getByRole("alert")).toHaveText("Use a password of at least 10 characters.");
+    await sheet.getByLabel("Email").fill("not-an-email");
+    await sheet.getByLabel("Password").fill(PASSWORD);
+    await sheet.getByRole("button", { name: "Create account" }).click();
+    await expect(sheet.getByRole("alert")).toHaveText("Enter a valid email address.");
+    expect(server.calls.filter((c) => c.path.startsWith("/api/auth"))).toHaveLength(0);
+  });
+
+  test("signing up twice with the same email says to sign in instead", async ({ page }) => {
+    server.accounts.set(EMAIL, PASSWORD);
+    const sheet = await account(page);
+    await expect(sheet.getByRole("alert")).toHaveText("There is already an account with that email. Sign in instead.");
+  });
+
+  test("an existing account signs in, and a wrong password is refused without saying which part was wrong", async ({ page }) => {
+    server.accounts.set(EMAIL, PASSWORD);
+    const wrong = await account(page, { create: false, password: "not the password" });
+    await expect(wrong.getByRole("alert")).toHaveText("That email or password isn't right.");
+    await wrong.getByLabel("Password").fill(PASSWORD);
+    await wrong.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(wrong).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Turn on notifications" })).toBeVisible();
+  });
+
+  test("signing in turns notifications on, and existing reminders are sent to the server", async ({ page }) => {
+    await addReminder(page, "Before signing in"); // made while signed out: stays on the phone
     expect(server.reminders.size).toBe(0);
 
     await turnOn(page);
     await expect(page.getByText("Notifications are on for this device.")).toBeVisible();
     expect(server.endpoint).toBe("https://push.example.test/e2e-endpoint");
     await expect.poll(() => server.reminders.size).toBe(1);
-    expect([...server.reminders.values()][0]).toMatchObject({ title: "Before pairing", repeat: "none" });
+    expect([...server.reminders.values()][0]).toMatchObject({ title: "Before signing in", repeat: "none" });
   });
 
-  test("once paired, adding, editing and deleting reach the server (with only title and time)", async ({ page }) => {
+  test("once signed in, adding, editing and deleting reach the server (with only title and time)", async ({ page }) => {
     await turnOn(page);
     await expect(page.getByText("Notifications are on for this device.")).toBeVisible();
 
@@ -178,7 +218,7 @@ test.describe("notifications and the server", () => {
     await expect.poll(() => server.endpoint).toBeNull();
   });
 
-  test("the pairing token is never in a backup file", async ({ page }, info) => {
+  test("the sign-in token and email are never in a backup file", async ({ page }, info) => {
     await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true }));
     await turnOn(page);
     await expect(page.getByText("Notifications are on for this device.")).toBeVisible();
@@ -189,7 +229,54 @@ test.describe("notifications and the server", () => {
     await download.saveAs(file);
     const text = await readFile(file, "utf8");
     expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain(EMAIL);
+    expect(text).not.toContain("dev-e2e");
     expect(JSON.parse(text).reminders).toHaveLength(1); // but the reminder itself is
+  });
+
+  test("signing out stops notifications here, tells the server, and keeps every reminder on the phone", async ({ page }) => {
+    await turnOn(page);
+    await expect(page.getByText("Notifications are on for this device.")).toBeVisible();
+    await addReminder(page, "Stays on the phone");
+    await expect.poll(() => server.reminders.size).toBe(1);
+
+    await page.goto("/settings");
+    const panel = page.getByRole("region", { name: "Account" });
+    await expect(panel).toContainText(`Signed in as ${EMAIL}`);
+    await panel.getByRole("button", { name: "Sign out" }).click();
+    await expect(panel.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+
+    expect(server.devices.size).toBe(0); // the server forgot this phone...
+    expect(server.reminders.size).toBe(0); // ...and its copies of the reminders
+    expect(server.callsTo("POST", "/api/auth/sign-out")).toHaveLength(1);
+
+    await page.goto("/reminders");
+    await expect(page.getByRole("button", { name: /^Stays on the phone/ })).toBeVisible(); // still here
+    await expect(page.getByRole("button", { name: "Sign in to turn on notifications" })).toBeVisible();
+  });
+
+  test("after signing out, signing back in sends the reminders up again", async ({ page }) => {
+    await turnOn(page);
+    await expect(page.getByText("Notifications are on for this device.")).toBeVisible();
+    await addReminder(page, "Comes back");
+    await expect.poll(() => server.reminders.size).toBe(1);
+    await page.goto("/settings");
+    await page.getByRole("region", { name: "Account" }).getByRole("button", { name: "Sign out" }).click();
+    await expect.poll(() => server.reminders.size).toBe(0);
+
+    await page.goto("/reminders");
+    const sheet = await account(page, { create: false });
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(() => server.reminders.size).toBe(1);
+    expect([...server.reminders.values()][0]).toMatchObject({ title: "Comes back" });
+  });
+
+  test("a sign-in the server no longer accepts is dropped and the person is asked to sign in again", async ({ page }) => {
+    await turnOn(page);
+    await expect(page.getByText("Notifications are on for this device.")).toBeVisible();
+    server.devices.clear(); // e.g. the account was deleted on the server
+    await page.getByRole("button", { name: "Send me a test" }).click();
+    await expect(page.getByRole("button", { name: "Sign in to turn on notifications" })).toBeVisible();
   });
 });
 
@@ -311,8 +398,10 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Add reminder" }).click();
     await check("new reminder sheet");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Turn on notifications" }).click();
-    await check("pairing sheet");
+    await page.getByRole("button", { name: "Sign in to turn on notifications" }).click();
+    await check("sign-in sheet");
+    await page.getByRole("button", { name: "Create an account instead" }).click();
+    await check("create-account sheet");
     await page.keyboard.press("Escape");
     await page.goto("/settings");
     await check("settings with notifications");

@@ -59,6 +59,8 @@ export async function makeEnv(db: Db, over: Partial<Env> = {}): Promise<{ env: E
     env: {
       DB: db,
       PAIRING_CODE: "correct-horse-battery-staple",
+      BETTER_AUTH_SECRET: bytesToBase64Url(crypto.getRandomValues(new Uint8Array(36))),
+      AUTH_URL: "https://api.test",
       VAPID_PUBLIC_KEY: keys.publicKey,
       VAPID_PRIVATE_JWK: keys.privateJwk,
       VAPID_SUBJECT: "https://example.test",
@@ -72,10 +74,20 @@ export const NOW = Date.parse("2026-12-03T10:00:00Z");
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
 
-export async function addDevice(db: Db, id = "device-1", endpoint: string | null = "https://push.example.test/abc") {
+/** A user row (what Better Auth would create) so a device has someone to belong to. */
+export async function addUser(db: Db, id = "user-1") {
+  const when = new Date(NOW).toISOString();
   await db
-    .prepare("INSERT INTO devices (id, token_hash, push_endpoint, created_at) VALUES (?, ?, ?, ?)")
-    .bind(id, `hash-${id}`, endpoint, NOW)
+    .prepare('INSERT OR IGNORE INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES (?, ?, ?, 0, ?, ?)')
+    .bind(id, id, `${id}@example.test`, when, when)
+    .run();
+}
+
+export async function addDevice(db: Db, id = "device-1", endpoint: string | null = "https://push.example.test/abc", userId = "user-1") {
+  await addUser(db, userId);
+  await db
+    .prepare("INSERT INTO devices (id, user_id, push_endpoint, created_at) VALUES (?, ?, ?, ?)")
+    .bind(id, userId, endpoint, NOW)
     .run();
 }
 
@@ -99,4 +111,45 @@ export async function addReminder(
       NOW - HOUR,
     )
     .run();
+}
+
+// --- Real accounts, through the real Better Auth ----------------------------------
+
+import { handle } from "../src/index";
+
+export const APP_ORIGIN = "https://app.example.test";
+export const PASSWORD = "a long enough password";
+
+export interface Creds {
+  token?: string;
+  deviceId?: string;
+  headers?: Record<string, string>;
+}
+
+/** Make requests to the Worker exactly as the app does, against `raw` (the same SQLite
+ * the rest of the test sees). */
+export function makeCall(env: Env, raw: DatabaseSync, deps: Record<string, unknown> = {}) {
+  return (method: string, path: string, body?: unknown, creds: Creds = {}) => {
+    const headers: Record<string, string> = { "content-type": "application/json", origin: APP_ORIGIN, ...creds.headers };
+    if (creds.token) headers.authorization = `Bearer ${creds.token}`;
+    if (creds.deviceId) headers["x-device-id"] = creds.deviceId;
+    return handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env, NOW, { authDatabase: raw, ...deps });
+  };
+}
+
+export type Call = ReturnType<typeof makeCall>;
+
+/** Create an account (with the invite code) and return its bearer token. */
+export async function signUp(call: Call, env: Env, email = "owner@example.test", password = PASSWORD) {
+  const res = await call("POST", "/api/auth/sign-up/email", { name: "Owner", email, password }, { headers: { "x-invite-code": env.PAIRING_CODE } });
+  const token = res.headers.get("set-auth-token");
+  if (!res.ok || !token) throw new Error(`sign-up failed: ${res.status} ${await res.text()}`);
+  return token;
+}
+
+/** An account plus a registered device: what a signed-in phone has. */
+export async function signedInDevice(call: Call, env: Env, email?: string) {
+  const token = await signUp(call, env, email);
+  const { deviceId } = (await (await call("POST", "/v1/devices", undefined, { token })).json()) as { deviceId: string };
+  return { token, deviceId, creds: { token, deviceId } as Creds };
 }
