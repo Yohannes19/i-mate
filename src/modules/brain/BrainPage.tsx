@@ -4,10 +4,12 @@ import { Link } from "react-router";
 import { API_URL, getToken } from "@/core/api";
 import { db } from "@/core/db";
 import { useToday } from "@/core/useToday";
-import { collectDigests, type Digest } from "../insights";
-import { askCloud, isCloudOn, setCloud } from "./cloud";
+import { collectDigests } from "../insights";
+import { listTools } from "../tools";
+import { runAgent, type Step } from "./agent";
+import { callCloudModel, CloudError, isCloudOn, setCloud } from "./cloud";
 import { computePatterns } from "./correlate";
-import { buildContext, localAnswer, SUGGESTIONS } from "./engine";
+import { localAnswer, SUGGESTIONS } from "./engine";
 
 interface Message {
   id: number;
@@ -16,6 +18,8 @@ interface Message {
   /** Who answered: this phone's rules, or Gemini in the cloud. Always shown. */
   source?: "phone" | "gemini";
   note?: string;
+  /** The lookups Gemini asked this phone to make, shown under its answer. */
+  steps?: Step[];
 }
 
 const QUESTION_MAX = 500;
@@ -25,7 +29,6 @@ export function BrainPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
-  const [digests, setDigests] = useState<Digest[]>([]);
   const [patterns, setPatterns] = useState<string[]>([]);
   const nextId = useRef(1);
 
@@ -41,18 +44,14 @@ export function BrainPage() {
   );
   useEffect(() => {
     let current = true;
-    void Promise.all([collectDigests(today), computePatterns(today)]).then(([d, p]) => {
-      if (current) {
-        setDigests(d);
-        setPatterns(p);
-      }
+    void computePatterns(today).then((p) => {
+      if (current) setPatterns(p);
     });
     return () => {
       current = false;
     };
   }, [today, version]);
 
-  const context = buildContext(today, digests, patterns);
   const cloudAvailable = Boolean(API_URL);
 
   async function ask(text: string) {
@@ -61,22 +60,23 @@ export function BrainPage() {
     setQuestion("");
     setBusy(true);
     const mine: Message = { id: nextId.current++, role: "you", text: q };
-    // Read fresh, not from state: the answer must reflect this very moment.
-    const [freshDigests, freshPatterns] = await Promise.all([collectDigests(today), computePatterns(today)]);
     let reply: Message;
+    // Read fresh, not from state: the answer must reflect this very moment.
+    const local = async (note?: string): Promise<Message> => {
+      const [digests, found] = await Promise.all([collectDigests(today), computePatterns(today)]);
+      return { id: nextId.current++, role: "brain", text: localAnswer(q, digests, found), source: "phone", note };
+    };
     if (cloudOn && cloudAvailable) {
-      const res = await askCloud(q, buildContext(today, freshDigests, freshPatterns));
-      reply = res.ok
-        ? { id: nextId.current++, role: "brain", text: res.text, source: "gemini" }
-        : {
-            id: nextId.current++,
-            role: "brain",
-            text: localAnswer(q, freshDigests, freshPatterns),
-            source: "phone",
-            note: `Gemini couldn't answer: ${res.message} Answered on this phone instead.`,
-          };
+      try {
+        // Gemini may ask THIS phone to look things up; only those results are sent back to it.
+        const result = await runAgent(q, { callModel: callCloudModel, ctx: { today, now: Date.now(), db } });
+        reply = { id: nextId.current++, role: "brain", text: result.answer, source: "gemini", steps: result.steps };
+      } catch (error) {
+        const why = error instanceof CloudError ? error.message : "Something went wrong.";
+        reply = await local(`Gemini couldn't answer: ${why} Answered on this phone instead.`);
+      }
     } else {
-      reply = { id: nextId.current++, role: "brain", text: localAnswer(q, freshDigests, freshPatterns), source: "phone" };
+      reply = await local();
     }
     setMessages((m) => [...m, mine, reply]);
     setBusy(false);
@@ -90,7 +90,7 @@ export function BrainPage() {
       <section aria-label="How answers are made" className="mt-5 rounded-xl border border-rule bg-surface p-4 text-base">
         <p>
           <strong>{cloudOn && cloudAvailable ? "Gemini (cloud)" : "On this phone, no AI model"}</strong>
-          {cloudOn && cloudAvailable ? " writes the answers from the summary below." : ": answers come from simple rules over your modules. Nothing leaves this phone."}
+          {cloudOn && cloudAvailable ? " writes the answers. When it needs your data it asks this phone to look it up, using the tools listed at the bottom of this page." : ": answers come from simple rules over your modules. Nothing leaves this phone."}
         </p>
         {cloudAvailable && (
           <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3">
@@ -105,7 +105,14 @@ export function BrainPage() {
           <p className="mt-2 text-ink-soft">
             You&rsquo;re not signed in. <Link to="/settings" className="underline underline-offset-4">Sign in from Settings</Link>, then ask again.</p>
         )}
-        {cloudOn && <p className="mt-2 text-ink-soft">Each question sends the summary under &ldquo;What the Brain can see&rdquo; plus your question to your server, which asks Google&rsquo;s Gemini. Nothing else is sent. On Google&rsquo;s free tier, Google&rsquo;s terms may allow it to use this text to improve its products, so keep the switch off if that matters to you.</p>}
+        {cloudOn && (
+          <p className="mt-2 text-ink-soft">
+            Your question goes to your server, which asks Google&rsquo;s Gemini. Gemini sees only your question, today&rsquo;s date and the
+            results of the lookups it asks for, and each answer shows exactly what was looked up. Lookups only read: nothing can be
+            changed. On Google&rsquo;s free tier, Google&rsquo;s terms may allow it to use this text to improve its products, so keep the
+            switch off if that matters to you.
+          </p>
+        )}
       </section>
 
       {patterns.length > 0 && (
@@ -130,6 +137,25 @@ export function BrainPage() {
               </p>
             )}
             {m.note && <p className="mt-1 text-sm text-accent">{m.note}</p>}
+            {m.steps && m.steps.length > 0 && (
+              <details className="mt-2">
+                <summary className="flex min-h-12 cursor-pointer items-center text-base font-medium">
+                  Looked up {m.steps.length} {m.steps.length === 1 ? "thing" : "things"}
+                </summary>
+                <ol className="space-y-2 pb-1">
+                  {m.steps.map((step, i) => (
+                    <li key={i} className="rounded-lg bg-canvas p-3 text-sm">
+                      <p className="num font-medium">
+                        {step.tool}({Object.entries(step.args).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ")})
+                      </p>
+                      <pre className="mt-1 whitespace-pre-wrap break-words text-ink-soft">
+                        {(step.ok ? JSON.stringify(step.value, null, 1) : `Error: ${step.error}`).slice(0, 700)}
+                      </pre>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
           </div>
         ))}
         {busy && <p className="text-base text-ink-soft">Thinking&hellip;</p>}
@@ -172,9 +198,19 @@ export function BrainPage() {
       </ul>
 
       <details className="mt-6 rounded-xl border border-rule bg-surface px-4">
-        <summary className="flex min-h-14 cursor-pointer items-center text-base font-medium">What the Brain can see</summary>
-        <p className="text-base text-ink-soft">This summary is all it knows. Journal text and expense notes are never included.</p>
-        <pre className="mb-4 mt-3 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-canvas p-3 text-sm">{context}</pre>
+        <summary className="flex min-h-14 cursor-pointer items-center text-base font-medium">What the Brain can look up</summary>
+        <p className="text-base text-ink-soft">
+          In cloud mode these are the only things Gemini can ask this phone for. They only read your data, and notes and journal text are
+          never returned.
+        </p>
+        <ul className="mb-4 mt-3 space-y-3">
+          {listTools().map((tool) => (
+            <li key={tool.name} className="rounded-lg bg-canvas p-3 text-sm">
+              <p className="num font-medium">{tool.name}</p>
+              <p className="text-ink-soft">{tool.description}</p>
+            </li>
+          ))}
+        </ul>
       </details>
     </>
   );

@@ -8,6 +8,7 @@ import { moodWord } from "./repo";
 import { registerInsight } from "../insights";
 import { listEntries } from "./repo";
 import { averageMood, writingStreak } from "./stats";
+import "./tools";
 
 // An entry's id is its date.
 registerLinkResolver("journal", async (date) => {

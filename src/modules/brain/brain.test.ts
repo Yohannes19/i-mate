@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createDatabase, type JournalEntry, type PersonalOSDB } from "@/core/db";
 import type { Digest } from "../insights";
 import { compareMood, computePatterns, describeMoodLink } from "./correlate";
-import { buildContext, CONTEXT_MAX, localAnswer } from "./engine";
+import { localAnswer } from "./engine";
 
 const TODAY = "2026-12-05";
 const e = (date: string, mood: 1 | 2 | 3 | 4 | 5): JournalEntry => ({ date, mood, text: "", updatedAt: 1 });
@@ -88,19 +88,5 @@ describe("localAnswer", () => {
   });
   it("says what it can do when it doesn't understand", () => {
     expect(localAnswer("what is the capital of France", digests, [])).toContain("I can answer questions about");
-  });
-});
-
-describe("buildContext (what cloud mode sends)", () => {
-  it("is plain text of module facts and patterns, with the date", () => {
-    const text = buildContext(TODAY, digests, ["p1"]);
-    expect(text).toContain("Today is 2026-12-05.");
-    expect(text).toContain("## Expenses\n- Spent €120.00 this month.");
-    expect(text).toContain("## Tasks\n- (nothing)");
-    expect(text).toContain("## Patterns across modules\n- p1");
-  });
-  it("never exceeds the size the server accepts", () => {
-    const big: Digest[] = [{ id: "x", name: "X", keywords: [], facts: ["y".repeat(CONTEXT_MAX * 2)] }];
-    expect(buildContext(TODAY, big, []).length).toBeLessThanOrEqual(CONTEXT_MAX);
   });
 });

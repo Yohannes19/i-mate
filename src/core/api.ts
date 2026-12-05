@@ -146,7 +146,11 @@ export const api = {
   deleteReminder: (session: Session, id: string) =>
     request(`/v1/reminders/${encodeURIComponent(id)}`, { method: "DELETE", session }),
   testPush: (session: Session) => request<{ result: string }>("/v1/test-push", { method: "POST", session }),
-  /** Ask the cloud AI (optional). `context` is the text summary of the modules the person approved. */
-  askAi: (token: string, question: string, context: string) =>
-    request<{ answer: string }>("/v1/ai/ask", { method: "POST", token, body: { question, context } }),
+  /** One turn with the cloud AI (optional): the conversation so far and the tools the phone offers.
+   * The reply is either an answer, or a request to run tools on this phone (see brain/agent.ts). */
+  aiChat: (token: string, body: { contents: unknown[]; tools: unknown[]; allowTools: boolean }) =>
+    request<{ kind: "answer"; text: string } | { kind: "calls"; content: unknown; calls: { name: string; args: Record<string, unknown> }[] }>(
+      "/v1/ai/chat",
+      { method: "POST", token, body },
+    ),
 };

@@ -27,8 +27,9 @@ export class FakeServer {
   /** Devices the server has registered. */
   devices = new Set<string>();
   /** How the fake "ask the cloud AI" endpoint behaves. */
-  ai: "ok" | "unset" | "busy" = "ok";
-  askedWith: { question: string; context: string }[] = [];
+  ai: "ok" | "unset" | "busy" | "tools" = "ok";
+  /** Every conversation the app sent to the AI endpoint, in order. */
+  chats: { contents: { role: string; parts: Record<string, any>[] }[]; tools: { name: string }[]; allowTools: boolean }[] = [];
 
   async install(context: BrowserContext) {
     // context.route also covers the service worker's own requests.
@@ -74,11 +75,18 @@ export class FakeServer {
         this.devices.add(DEVICE);
         return send(201, { deviceId: DEVICE });
       }
-      if (url.pathname === "/v1/ai/ask") {
+      if (url.pathname === "/v1/ai/chat") {
         if (this.ai === "unset") return send(503, { error: "The AI isn't set up on the server yet." });
         if (this.ai === "busy") return send(503, { error: "The AI is busy. Try again in a minute." });
-        this.askedWith.push({ question: body.question, context: body.context });
-        return send(200, { answer: `Gemini says: ${body.question}` });
+        this.chats.push(body);
+        const lookup = body.contents.at(-1).parts.find((p: Record<string, any>) => p.functionResponse)?.functionResponse;
+        if (lookup) return send(200, { kind: "answer", text: `Gemini says, from ${lookup.name}: ${JSON.stringify(lookup.response)}` });
+        if (this.ai === "tools") {
+          // Play Gemini: ask the phone to look something up first.
+          const call = { name: "get_spending", args: {} };
+          return send(200, { kind: "calls", content: { role: "model", parts: [{ functionCall: call, thoughtSignature: "sig-e2e" }] }, calls: [call] });
+        }
+        return send(200, { kind: "answer", text: `Gemini says: ${body.contents[0].parts.at(-1).text}` });
       }
       // Everything below is about one registered device of this account.
       if (request.headers()["x-device-id"] !== DEVICE || !this.devices.has(DEVICE)) {

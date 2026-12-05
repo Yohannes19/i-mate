@@ -45,13 +45,3 @@ export function localAnswer(question: string, digests: readonly Digest[], patter
   }
   return parts.join("\n\n");
 }
-
-/** The exact text cloud mode sends: shown to you before anything leaves the phone. */
-export const CONTEXT_MAX = 7000;
-
-export function buildContext(today: string, digests: readonly Digest[], patterns: readonly string[]): string {
-  const sections = [`Today is ${today}.`, ...digests.map((d) => `## ${d.name}\n${d.facts.map((f) => `- ${f}`).join("\n") || "- (nothing)"}`)];
-  if (patterns.length > 0) sections.push(`## Patterns across modules\n${patterns.map((p) => `- ${p}`).join("\n")}`);
-  const text = sections.join("\n\n");
-  return text.length > CONTEXT_MAX ? `${text.slice(0, CONTEXT_MAX - 1)}…` : text;
-}

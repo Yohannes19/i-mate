@@ -9,6 +9,7 @@ import { addDays } from "@/core/dates";
 import { registerInsight } from "../insights";
 import { listPlanDays, weekProgress } from "./plan";
 import { listWorkouts } from "./repo";
+import "./tools";
 
 // Other modules can point at a workout (for example "train again" reminders).
 registerLinkResolver("fitness", async (id) => {

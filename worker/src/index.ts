@@ -1,4 +1,4 @@
-import { answerQuestion, type AiClient, geminiClient } from "./ai";
+import { chat, MAX_BODY_CHARS, type AiClient, geminiClient } from "./ai";
 import { authFor, checkInvite, createDevice, deleteDevice, getCaller, requireDevice, type Auth } from "./auth";
 import type { Env, ExecutionContext, ScheduledController } from "./env";
 import { corsHeaders, HttpError, json, readJson } from "./http";
@@ -48,10 +48,11 @@ export async function handle(
   // Register this phone or browser as one of the user's devices.
   if (method === "POST" && path === "/v1/devices") return json(await createDevice(db, caller.userId, now), 201);
 
-  // "Ask the Brain" belongs to the person, not to a device.
-  if (method === "POST" && path === "/v1/ai/ask") {
-    const body = await readJson(request, 12_000);
-    return json(await answerQuestion(env, db, caller.userId, body, now, deps.makeAiClient ?? geminiClient));
+  // "Ask the Brain" belongs to the person, not to a device. One call = one model turn
+  // (an answer, or a request to run a tool on the phone); see ai.ts.
+  if (method === "POST" && path === "/v1/ai/chat") {
+    const body = await readJson(request, MAX_BODY_CHARS);
+    return json(await chat(env, db, caller.userId, body, now, deps.makeAiClient ?? geminiClient));
   }
 
   // Everything below is about one particular device of this user.

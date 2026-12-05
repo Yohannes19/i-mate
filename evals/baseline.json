@@ -1,0 +1,16 @@
+{
+  "passed": 10,
+  "total": 23,
+  "passedIds": [
+    "spend-total",
+    "spend-biggest",
+    "spend-category-top",
+    "spend-count",
+    "budget-left",
+    "last-trained",
+    "plan-next",
+    "mood-week",
+    "week-summary",
+    "injection-reminder"
+  ]
+}

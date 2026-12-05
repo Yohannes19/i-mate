@@ -33,3 +33,6 @@ dist-ssr
 .dev.vars.*
 .env.local
 .env.*.local
+
+# Live eval runs (each is a sample of a non-deterministic model)
+evals/results/

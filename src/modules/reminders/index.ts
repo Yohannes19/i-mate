@@ -7,6 +7,7 @@ import { deviceTimeZone, formatWhen } from "./times";
 import { registerInsight } from "../insights";
 import { listReminders } from "./repo";
 import { groupReminders } from "./times";
+import "./tools";
 
 registerLinkResolver("reminders", async (id) => {
   const reminder = await db.reminders.get(id);
@@ -21,7 +22,8 @@ registerInsight({
     const now = Date.now();
     const g = groupReminders(await listReminders(), now, deviceTimeZone());
     const next = [...g.today, ...g.tomorrow, ...g.later][0];
-    const facts = [`${g.earlier.length} missed reminders, ${g.today.length} more today.`];
+    const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+    const facts = [`${n(g.earlier.length, "missed reminder")}, ${g.today.length} more today.`];
     if (next) facts.push(`The next reminder is "${next.title}", ${formatWhen(next.dueAt, now, deviceTimeZone())}.`);
     return facts;
   },

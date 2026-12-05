@@ -122,7 +122,7 @@ test.describe("the brain", () => {
     await server.install(context);
   });
 
-  test("answers on the phone, says so, and shows exactly what it can see", async ({ page }) => {
+  test("answers on the phone, says so, and lists exactly what the cloud AI could look up", async ({ page }) => {
     await page.goto("/expenses");
     await addExpense(page, { amount: "12,50", category: "Food", note: "lunch" });
     await page.goto("/brain");
@@ -133,11 +133,11 @@ test.describe("the brain", () => {
     await expect(log).toContainText("Spent €12.50 this month across 1 expenses.");
     await expect(log).toContainText("On this phone");
 
-    await page.getByText("What the Brain can see").click();
-    const seen = page.getByText(/^Today is \d{4}-\d{2}-\d{2}\./);
-    await expect(seen).toContainText("## Expenses");
-    await expect(seen).toContainText("Spent €12.50");
-    await expect(seen).not.toContainText("lunch"); // free text never goes in
+    await page.getByText("What the Brain can look up").click();
+    const tools = page.getByText("What the Brain can look up").locator("..");
+    for (const name of ["get_spending", "get_budget_status", "get_exercise_progress", "get_plan_progress", "get_mood", "compare_mood_workout_days"]) await expect(tools).toContainText(name);
+    await expect(tools).toContainText("never returned"); // notes and journal text
+    expect(server.calls.filter((c) => c.path === "/v1/ai/chat")).toHaveLength(0); // nothing was sent anywhere
   });
 
   test("an overview covers every module; an unknown question says what it can do", async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe("the brain", () => {
     await expect(patterns).toContainText("not proof of cause");
   });
 
-  test("with cloud on and signed in, the question goes to Gemini with the shown summary", async ({ page }) => {
+  test("with cloud on and signed in, the question goes to Gemini with today's date and the tool list, not your data", async ({ page }) => {
     await page.goto("/");
     await seed(page, "settings", [{ key: "apiToken", value: TOKEN }]);
     await page.goto("/brain");
@@ -180,9 +180,43 @@ test.describe("the brain", () => {
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     const log = page.getByRole("log", { name: "Conversation" });
     await expect(log).toContainText("Gemini says: How is my week going?");
-    expect(server.askedWith).toHaveLength(1);
-    expect(server.askedWith[0].context).toMatch(/^Today is \d{4}-\d{2}-\d{2}\./);
-    expect(server.askedWith[0].context).toContain("## Expenses");
+    expect(server.chats).toHaveLength(1);
+    const [chat] = server.chats;
+    expect(chat.contents).toHaveLength(1);
+    expect(chat.contents[0].parts[0].text).toMatch(/^Today is [A-Z][a-z]+day \d{4}-\d{2}-\d{2}\.$/);
+    expect(chat.contents[0].parts[1].text).toBe("How is my week going?");
+    expect(chat.tools.map((t) => t.name)).toContain("get_spending");
+    expect(chat.allowTools).toBe(true);
+    expect(JSON.stringify(chat)).not.toMatch(/Spent|€/); // no summary of the person's data went along
+  });
+
+  test("Gemini asks the phone to look something up; the phone runs it on its own data and sends back only the result", async ({ page }) => {
+    await page.goto("/expenses");
+    await addExpense(page, { amount: "12,50", category: "Food", note: "lunch with my secret admirer" });
+    await seed(page, "settings", [{ key: "apiToken", value: TOKEN }]);
+    server.ai = "tools";
+    await page.goto("/brain");
+    await page.getByLabel("Ask Gemini in the cloud for smarter answers").check();
+    await page.getByLabel("Ask a question").fill("How much did I spend this month?");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+    const log = page.getByRole("log", { name: "Conversation" });
+    await expect(log).toContainText("Gemini says, from get_spending");
+    await expect(log).toContainText("€12.50"); // the phone computed it, from its own database
+
+    // Two round trips: the question, then the same conversation again with the lookup's result added.
+    expect(server.chats).toHaveLength(2);
+    const second = server.chats[1].contents;
+    expect(second).toHaveLength(3);
+    expect(second[1].parts[0].thoughtSignature).toBe("sig-e2e"); // the model's turn came back untouched
+    expect(second[2].parts[0].functionResponse.name).toBe("get_spending");
+    expect(JSON.stringify(second[2])).toContain("€12.50");
+    expect(JSON.stringify(server.chats)).not.toContain("secret admirer"); // notes never leave the phone
+
+    // The person can see exactly what was looked up.
+    await log.getByText("Looked up 1 thing").click();
+    await expect(log.getByText(/get_spending\(\)/)).toBeVisible();
+    await expect(log).toContainText('"total": "€12.50"');
   });
 
   test("when Gemini is unavailable it falls back to the phone and says so", async ({ page }) => {
@@ -205,7 +239,7 @@ test.describe("the brain", () => {
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("You're not signed in");
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("Expenses");
-    expect(server.askedWith).toHaveLength(0); // nothing was sent
+    expect(server.chats).toHaveLength(0); // nothing was sent
   });
 
   test("cloud mode is off by default and nothing is sent until it is switched on", async ({ page }) => {
@@ -213,7 +247,7 @@ test.describe("the brain", () => {
     await expect(page.getByLabel("Ask Gemini in the cloud for smarter answers")).not.toBeChecked();
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("Expenses");
-    expect(server.calls.filter((c) => c.path === "/v1/ai/ask")).toHaveLength(0);
+    expect(server.calls.filter((c) => c.path === "/v1/ai/chat")).toHaveLength(0);
   });
 });
 
@@ -231,7 +265,7 @@ for (const scheme of ["light", "dark"] as const) {
     await check("brain empty");
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("Expenses");
-    await page.getByText("What the Brain can see").click();
+    await page.getByText("What the Brain can look up").click();
     await check("brain with a conversation");
   });
 }

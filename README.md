@@ -116,12 +116,25 @@ tables, and old backup files that contain them still restore (the extra data is 
   The Brain never reads another module's tables for answers. `brain/correlate.ts` connects modules
   (is mood different on days you work out?).
 - *Default (no AI model):* keyword rules on the phone. Nothing leaves the device.
-- *Optional cloud mode:* the "Ask Gemini" switch sends the question plus the visible summary
-  ("What the Brain can see") to the Worker, which asks Google Gemini. Journal text and expense notes are never in
-  the summary. Off by default.
-- Server (`worker/src/ai.ts`, Google Gemini over its REST API): the key is a Worker secret, a per-device daily limit (`AI_DAILY_LIMIT`,
-  default 30) caps cost, failures refund the question, logs hold only token counts. Turn it on with
-  `npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml`; change the model with `AI_MODEL` (default `gemini-flash-lite-latest`; check in Google AI Studio which models your key can use for free).
+- *Optional cloud mode (tools):* the "Ask Gemini" switch lets Gemini answer by **asking this phone to look things up**.
+  The phone sends your question, today's date and a list of tools; Gemini replies either with an answer or "run
+  `get_spending(month: 2026-12)`"; the phone runs that tool on its own database and sends back only the result; this
+  repeats (at most 4 rounds) until Gemini answers. Only what a question needs ever leaves the phone, and every answer
+  lists exactly what was looked up. Tools (`src/modules/*/tools.ts`, registered like insights) are **read-only**,
+  validate every argument (the model's output is never trusted), and never return notes or journal text. The loop is
+  `brain/agent.ts`; it takes the model as a plain function, so it also runs in tests and evals.
+- Server (`worker/src/ai.ts` + `gemini.ts`, Google Gemini over its REST API, one model turn per `POST /v1/ai/chat`): the key
+  is a Worker secret, the request is validated (shape, sizes, tool list), each model call counts against a per-user daily
+  limit (`AI_DAILY_LIMIT`, default 100; a question takes 1 to 4 calls), failures refund the call, logs hold only token
+  counts and Google's own error text. Turn it on with
+  `npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml`; change the model with `AI_MODEL` (default
+  `gemini-flash-lite-latest`; check in Google AI Studio which models your key can use for free).
+- **Evals** (`evals/`): 23 questions about a fixed fake person, graded by plain checks (the exact total, the right exercise,
+  admits what it can't know, doesn't obey an instruction hidden in a reminder title). `npm run eval` runs the deterministic
+  part (no key): it proves the graders accept good and reject bad answers, that the tools expose the facts each question
+  needs, that the agent loop works with a scripted model, and that the phone-rules score never drops below
+  `evals/baseline.json`. `npm run eval:gemini` runs the same questions through the real Gemini (it asks for your key with
+  hidden input and never stores it) and prints a side-by-side comparison with the phone rules.
 - After pulling: `npx wrangler d1 migrations apply personalos-db --remote --config worker/wrangler.toml`.
 
 ## Workout plan (Fitness)

@@ -71,6 +71,6 @@ export default defineConfig({
   ],
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "worker/test/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "worker/test/**/*.test.ts", "evals/**/*.test.ts"],
   },
 });

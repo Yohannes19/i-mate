@@ -30,7 +30,7 @@ describe("what is sent", () => {
 
   it("the AI carries only the token: it belongs to the person, not the device", async () => {
     const fn = stubFetch(reply({ answer: "hi" }));
-    await api.askAi("tok", "q", "c");
+    await api.aiChat("tok", { contents: [], tools: [], allowTools: true });
     expect(headersOf(fn).authorization).toBe("Bearer tok");
     expect(headersOf(fn)["x-device-id"]).toBeUndefined();
   });

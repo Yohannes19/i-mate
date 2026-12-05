@@ -9,6 +9,7 @@ import { monthKey } from "@/core/dates";
 import { registerInsight } from "../insights";
 import { expensesInMonth, getBudget } from "./repo";
 import { budgetStatus, byCategory, totalCents } from "./stats";
+import "./tools";
 
 // Other modules can point at an expense (for example a reminder to claim it back).
 registerLinkResolver("expenses", async (id) => {

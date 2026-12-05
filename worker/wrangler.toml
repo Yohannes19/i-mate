@@ -25,8 +25,8 @@ VAPID_SUBJECT = "https://personalos-2v9.pages.dev"
 # This Worker's own public address: Better Auth builds its links and checks origins against it.
 AUTH_URL = "https://personalos-api.joeabrha.workers.dev"
 # Websites allowed to call this API from a browser (the live app, and local testing).
-# Which Gemini model answers "ask the Brain", and how many questions a device may ask per day.
+# Which Gemini model answers "ask the Brain", and how many model calls a person may make per day (a question takes 1 to 4).
 # The API key itself is a secret: `npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml`.
 AI_MODEL = "gemini-flash-lite-latest"
-AI_DAILY_LIMIT = "30"
+AI_DAILY_LIMIT = "100"
 ALLOWED_ORIGINS = "https://personalos-2v9.pages.dev,http://localhost:5173,http://localhost:4173"
