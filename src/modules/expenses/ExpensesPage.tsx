@@ -107,29 +107,6 @@ export function ExpensesPage() {
         </div>
       </section>
 
-      {categories.length > 0 && (
-        <section aria-label="By category" className="mt-6">
-          <h2 className="scoreboard text-3xl">By category</h2>
-          <ul className="mt-3 space-y-3">
-            {categories.map((row) => (
-              <li key={row.category}>
-                <div className="flex items-center justify-between gap-3">
-                  <span className={`rounded-full px-3 py-1 text-base font-semibold ${CATEGORY_STYLE[row.category]}`}>
-                    {CATEGORY_LABEL[row.category]}
-                  </span>
-                  <span className="num text-base">
-                    {formatCents(row.cents)} <span className="text-ink-soft">&middot; {row.percent}%</span>
-                  </span>
-                </div>
-                <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-rule">
-                  <div className="h-full rounded-full bg-ink-soft" style={{ width: `${row.percent}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <section aria-label="Expenses" className="mt-6">
         <h2 className="scoreboard text-3xl">Receipt</h2>
         {rows && rows.length === 0 ? (
@@ -168,6 +145,29 @@ export function ExpensesPage() {
           </div>
         )}
       </section>
+
+      {categories.length > 0 && (
+        <section aria-label="By category" className="mt-8 mb-24">
+          <h2 className="scoreboard text-3xl">By category</h2>
+          <ul className="mt-3 space-y-3">
+            {categories.map((row) => (
+              <li key={row.category}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`rounded-full px-3 py-1 text-base font-semibold ${CATEGORY_STYLE[row.category]}`}>
+                    {CATEGORY_LABEL[row.category]}
+                  </span>
+                  <span className="num text-base">
+                    {formatCents(row.cents)} <span className="text-ink-soft">&middot; {row.percent}%</span>
+                  </span>
+                </div>
+                <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-rule">
+                  <div className="h-full rounded-full bg-ink-soft" style={{ width: `${row.percent}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <button
         type="button"

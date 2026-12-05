@@ -3,6 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 const day = (page: Page, name: string) => page.getByRole("list", { name: "Training days" }).getByRole("listitem").filter({ has: page.getByRole("heading", { name, level: 3 }) });
 
+/** Only the next day shows its exercises; open any other day to read them. */
+async function expand(page: Page, name: string) {
+  const toggle = page.getByRole("button", { name: `Show exercises for ${name}` });
+  if (await toggle.count()) await toggle.click();
+  return day(page, name);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/fitness");
   await expect(page.getByRole("heading", { name: "Fitness", level: 1 })).toBeVisible();
@@ -14,9 +21,20 @@ test("the first visit shows a four-day plan, each day with its exercises", async
   await expect(days.getByRole("heading", { level: 3 })).toHaveText(["Upper A", "Lower A", "Upper B", "Lower B"]);
   await expect(day(page, "Upper A")).toContainText("Bench press");
   await expect(day(page, "Upper A")).toContainText("4×8");
-  await expect(day(page, "Lower A")).toContainText("Squat");
+  await expect(day(page, "Lower A")).toContainText("5 exercises");
   await expect(page.getByText("0 of 4 workouts done")).toBeVisible();
   await expect(day(page, "Upper A")).toContainText("Next up");
+});
+
+test("only the next day shows its exercises; the others open on tap", async ({ page }) => {
+  await expect(day(page, "Lower A")).not.toContainText("Squat");
+  await expect(page.getByRole("button", { name: "Hide exercises for Upper A" })).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Show exercises for Lower A" }).click();
+  await expect(day(page, "Lower A")).toContainText("Squat");
+  await page.getByRole("button", { name: "Hide exercises for Lower A" }).click();
+  await expect(day(page, "Lower A")).not.toContainText("Squat");
+  // Start and Edit stay reachable without opening anything.
+  await expect(page.getByRole("button", { name: "Start Lower B" })).toBeVisible();
 });
 
 test("starting a day opens a workout with the plan's exercises as a checklist", async ({ page }) => {
@@ -78,6 +96,7 @@ test("a day can be edited, with a clear message on the line that is wrong", asyn
   await sheet.getByLabel("Exercises").fill("Squat 5x5\nLeg press 3x12");
   await sheet.getByRole("button", { name: "Save changes" }).click();
   await expect(sheet).toHaveCount(0);
+  await expand(page, "Legs");
   await expect(day(page, "Legs")).toContainText("Squat");
   await expect(day(page, "Legs")).toContainText("5×5");
   await expect(day(page, "Legs")).not.toContainText("Romanian deadlift");
@@ -90,6 +109,7 @@ test("deleting a day can be undone", async ({ page }) => {
   await expect(page.getByText("0 of 3 workouts done")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("0 of 4 workouts done")).toBeVisible();
+  await expand(page, "Lower B");
   await expect(day(page, "Lower B")).toContainText("Deadlift");
 });
 
@@ -101,6 +121,7 @@ test("a day can be added; the starter plan is not brought back after deleting ev
   await sheet.getByLabel("Name").fill("Cardio");
   await sheet.getByLabel("Exercises").fill("Rowing 1x30");
   await sheet.getByRole("button", { name: "Add day" }).click();
+  await expand(page, "Cardio");
   await expect(day(page, "Cardio")).toContainText("1×30");
 
   for (const name of ["Upper A", "Lower A", "Upper B", "Lower B", "Cardio"]) {

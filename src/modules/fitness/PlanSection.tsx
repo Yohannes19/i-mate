@@ -15,6 +15,8 @@ export function PlanSection() {
   const navigate = useNavigate();
   const toast = useToast();
   const today = useToday();
+  // Days the person opened (or closed) by hand. Untouched, only the next day is open.
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [sheet, setSheet] = useState<{ kind: "add" } | { kind: "edit"; day: PlanDay } | null>(null);
 
   useEffect(() => {
@@ -29,6 +31,14 @@ export function PlanSection() {
   async function start(day: PlanDay) {
     const workout = await startPlanWorkout(day.id, today);
     navigate(`/fitness/workout/${workout.id}`);
+  }
+
+  function toggle(id: string) {
+    setToggled((t) => {
+      const next = new Set(t);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   }
 
   async function reset() {
@@ -58,32 +68,35 @@ export function PlanSection() {
         {days.map((day) => {
           const doneOn = progress.done.get(day.id);
           const isNext = progress.next?.id === day.id;
+          // Only the next day shows its exercises; the rest stay one row so History is not buried.
+          const open = isNext !== toggled.has(day.id);
+          const listId = `day-${day.id}-exercises`;
+          const count = `${day.exercises.length} ${day.exercises.length === 1 ? "exercise" : "exercises"}`;
+          const status = doneOn ? `✓ Done ${formatDay(doneOn, today)}` : isNext ? "Next up" : null;
           return (
-            <li key={day.id} className={`rounded-xl border bg-surface p-4 ${isNext ? "border-ink" : "border-rule"}`}>
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="scoreboard text-2xl">{day.name}</h3>
-                {doneOn ? (
-                  <span className="text-base font-semibold">&#10003; Done {formatDay(doneOn, today)}</span>
-                ) : (
-                  isNext && <span className="text-base font-semibold">Next up</span>
-                )}
-              </div>
-              <ul className="mt-2 space-y-1">
-                {day.exercises.map((e) => (
-                  <li key={e.name} className="flex justify-between gap-3 text-base">
-                    <span className="min-w-0 truncate">{e.name}</span>
-                    <span className="num shrink-0 text-ink-soft">
-                      {e.sets}&times;{e.reps}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3 flex gap-2">
+            <li key={day.id} className={`rounded-xl border bg-surface px-4 py-3 ${isNext ? "border-ink" : "border-rule"}`}>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  aria-label={`${open ? "Hide" : "Show"} exercises for ${day.name}`}
+                  onClick={() => toggle(day.id)}
+                  className="-ml-2 flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left hover:bg-canvas"
+                >
+                  <span aria-hidden="true" className={`shrink-0 text-ink-soft transition-transform ${open ? "rotate-90" : ""}`}>
+                    &#9656;
+                  </span>
+                  <span className="min-w-0">
+                    <h3 className="scoreboard truncate text-2xl">{day.name}</h3>
+                    <span className="block truncate text-sm text-ink-soft">{status ? `${status} · ${count}` : count}</span>
+                  </span>
+                </button>
                 <button
                   type="button"
                   aria-label={`Start ${day.name}`}
                   onClick={() => void start(day)}
-                  className={`h-12 flex-1 rounded-lg text-base font-semibold ${
+                  className={`h-12 shrink-0 rounded-lg px-4 text-base font-semibold ${
                     isNext ? "bg-primary text-on-primary hover:bg-primary-hover" : "border border-control hover:bg-canvas"
                   }`}
                 >
@@ -93,11 +106,23 @@ export function PlanSection() {
                   type="button"
                   aria-label={`Edit ${day.name}`}
                   onClick={() => setSheet({ kind: "edit", day })}
-                  className="h-12 rounded-lg border border-control px-5 text-base font-semibold hover:bg-canvas"
+                  className="h-12 shrink-0 rounded-lg border border-control px-3 text-base font-semibold hover:bg-canvas"
                 >
                   Edit
                 </button>
               </div>
+              {open && (
+                <ul id={listId} className="mt-2 space-y-1 border-t border-rule pt-2">
+                  {day.exercises.map((e) => (
+                    <li key={e.name} className="flex justify-between gap-3 text-base">
+                      <span className="min-w-0 truncate">{e.name}</span>
+                      <span className="num shrink-0 text-ink-soft">
+                        {e.sets}&times;{e.reps}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           );
         })}

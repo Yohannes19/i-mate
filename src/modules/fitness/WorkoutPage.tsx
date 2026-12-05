@@ -143,20 +143,13 @@ export function WorkoutPage() {
       <h1 className="scoreboard text-5xl">{workout.name || "Workout"}</h1>
       <p className="mt-1 text-lg text-ink-soft">{formatDay(workout.date)}</p>
 
-      <dl className="num mt-4 grid grid-cols-3 gap-2 text-center">
-        {[
-          ["Sets", String(summary.sets)],
-          ["Exercises", String(summary.exercises)],
-          ["Volume", formatVolume(summary.volumeGrams)],
-        ].map(([term, value]) => (
-          <div key={term} className="rounded-lg border border-rule bg-surface py-2">
-            <dt className="text-sm text-ink-soft">{term}</dt>
-            <dd className="scoreboard text-2xl">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <RestTimer since={lastSet?.createdAt} />
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-rule bg-surface px-4 py-2">
+        <p className="num min-w-0 text-base">
+          <span className="font-semibold">{summary.sets}</span> {summary.sets === 1 ? "set" : "sets"} &middot;{" "}
+          <span className="font-semibold">{formatVolume(summary.volumeGrams)}</span>
+        </p>
+        <RestTimer since={lastSet?.createdAt} />
+      </div>
 
       {planDay && (
         <section aria-label="Workout plan" className="mt-5 rounded-xl border border-rule bg-surface p-4">
@@ -358,12 +351,12 @@ function RestTimer({ since }: { since: number | undefined }) {
   const now = useNow();
   if (since === undefined || now - since > REST_WINDOW_MS) return null;
   return (
-    <p className="mt-4 flex items-baseline justify-between rounded-lg border border-rule bg-surface px-4 py-2">
-      <span className="text-base text-ink-soft">Rest</span>
+    <span className="flex shrink-0 items-baseline gap-2">
+      <span className="text-sm text-ink-soft">Rest</span>
       {/* role="timer": announced only when asked, not every second. */}
-      <span role="timer" className="scoreboard text-4xl">
+      <span role="timer" className="scoreboard text-3xl">
         {formatClock((now - since) / 1000)}
       </span>
-    </p>
+    </span>
   );
 }
