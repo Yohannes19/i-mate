@@ -19,6 +19,9 @@ export class FakeServer {
   inbox: { id: string; title: string; createdAt: number }[] = [];
   /** Make the server unreachable (as if the phone had no signal). */
   down = false;
+  /** How the fake "ask Claude" endpoint behaves. */
+  ai: "ok" | "unset" | "busy" = "ok";
+  askedWith: { question: string; context: string }[] = [];
 
   async install(context: BrowserContext) {
     // context.route also covers the service worker's own requests.
@@ -64,6 +67,12 @@ export class FakeServer {
         const items = this.inbox;
         this.inbox = [];
         return send(200, { items });
+      }
+      if (url.pathname === "/v1/ai/ask") {
+        if (this.ai === "unset") return send(503, { error: "The AI isn't set up on the server yet." });
+        if (this.ai === "busy") return send(503, { error: "The AI is busy. Try again in a minute." });
+        this.askedWith.push({ question: body.question, context: body.context });
+        return send(200, { answer: `Claude says: ${body.question}` });
       }
       if (url.pathname === "/v1/test-push") {
         this.inbox.push({ id: `test-${this.calls.length}`, title: "Test: notifications are working.", createdAt: Date.now() });

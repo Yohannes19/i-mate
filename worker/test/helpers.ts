@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { bytesToBase64Url } from "../src/auth";
 import type { Db, Env, Statement } from "../src/env";
@@ -8,7 +8,11 @@ import type { Db, Env, Statement } from "../src/env";
 export function createTestDb(): { db: Db; raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec("PRAGMA foreign_keys = ON");
-  raw.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  // Every real migration, in order, exactly as Cloudflare would apply them.
+  const dir = new URL("../migrations/", import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    raw.exec(readFileSync(new URL(file, dir), "utf8"));
+  }
 
   const statement = (sql: string, values: unknown[] = []): Statement => ({
     bind: (...next) => statement(sql, next),

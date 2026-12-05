@@ -70,7 +70,7 @@ function InstallSection() {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Everything a backup holds, in words: "2 expenses, 1 workout, 3 habits". Empty kinds are left out. */
-function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "habits" | "journal" | "tasks">): string {
+function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "habits" | "journal" | "tasks" | "notes" | "focusSessions" | "weights">): string {
   const parts = [
     b.expenses.length && plural(b.expenses.length, "expense"),
     b.workouts.length && plural(b.workouts.length, "workout"),
@@ -78,6 +78,9 @@ function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "habit
     b.habits.length && plural(b.habits.length, "habit"),
     b.journal.length && plural(b.journal.length, "journal entry", "journal entries"),
     b.tasks.length && plural(b.tasks.length, "task"),
+    b.notes.length && plural(b.notes.length, "note"),
+    b.focusSessions.length && plural(b.focusSessions.length, "focus session"),
+    b.weights.length && plural(b.weights.length, "weigh-in"),
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "no data";
 }
@@ -90,6 +93,9 @@ function DataSection() {
     habits: await db.habits.count(),
     journal: await db.journal.count(),
     tasks: await db.tasks.count(),
+    notes: await db.notes.count(),
+    focus: await db.focusSessions.count(),
+    weights: await db.weights.count(),
   }));
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -158,7 +164,10 @@ function DataSection() {
         <strong className="num">{counts?.reminders ?? 0}</strong> reminders,{" "}
         <strong className="num">{counts?.habits ?? 0}</strong> habits,{" "}
         <strong className="num">{counts?.journal ?? 0}</strong> journal entries,{" "}
-        <strong className="num">{counts?.tasks ?? 0}</strong> tasks.
+        <strong className="num">{counts?.tasks ?? 0}</strong> tasks,{" "}
+        <strong className="num">{counts?.notes ?? 0}</strong> notes,{" "}
+        <strong className="num">{counts?.focus ?? 0}</strong> focus sessions,{" "}
+        <strong className="num">{counts?.weights ?? 0}</strong> weigh-ins.
       </p>
       <p className="text-ink-soft">
         There is no copy anywhere else. If this phone is lost or its browser data is cleared,

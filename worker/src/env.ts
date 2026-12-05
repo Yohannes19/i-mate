@@ -27,6 +27,12 @@ export interface Env {
   VAPID_SUBJECT: string;
   /** Comma-separated website addresses allowed to call this API from a browser. */
   ALLOWED_ORIGINS: string;
+  /** Secret, optional: turns on "ask Claude". Without it the endpoint says it isn't set up. */
+  ANTHROPIC_API_KEY?: string;
+  /** Which Claude model answers. Defaults in ai.ts. */
+  AI_MODEL?: string;
+  /** Questions per device per day (UTC). Defaults in ai.ts. */
+  AI_DAILY_LIMIT?: string;
 }
 
 export interface ScheduledController {

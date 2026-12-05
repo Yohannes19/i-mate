@@ -103,6 +103,45 @@ export interface Task {
   createdAt: number;
 }
 
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** A finished focus session. The id is the start time, so recording one twice is harmless. */
+export interface FocusSession {
+  id: string;
+  date: ISODate; // the local day it ended
+  minutes: number;
+  label: string;
+  taskId: string | null;
+  endedAt: number;
+}
+
+/** The focus session running right now (at most one: the row id is always "active").
+ * Kept in the database so closing the app or reloading doesn't lose the timer. */
+export interface FocusActive {
+  id: "active";
+  startedAt: number;
+  endsAt: number;
+  minutes: number;
+  label: string;
+  taskId: string | null;
+  /** The reminder that will buzz the phone when the session ends. */
+  reminderId: string | null;
+}
+
+/** One weight per day; the date is the key. */
+export interface WeightEntry {
+  date: ISODate;
+  grams: number;
+  updatedAt: number;
+}
+
 /** A change waiting to reach the server. Kept on the device so it survives being
  * offline or closing the app, and is retried until the server accepts it. */
 export interface OutboxItem {
@@ -130,6 +169,10 @@ export type PersonalOSDB = Dexie & {
   habitChecks: EntityTable<HabitCheck, "id">;
   journal: EntityTable<JournalEntry, "date">;
   tasks: EntityTable<Task, "id">;
+  notes: EntityTable<Note, "id">;
+  focusSessions: EntityTable<FocusSession, "id">;
+  focusActive: EntityTable<FocusActive, "id">;
+  weights: EntityTable<WeightEntry, "date">;
   outbox: EntityTable<OutboxItem, "id">;
 };
 
@@ -152,6 +195,13 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
     habitChecks: "id, habitId, date",
     journal: "date",
     tasks: "id, dueDate",
+  });
+  // Version 5: notes, focus sessions (and the one running now), body weight.
+  db.version(5).stores({
+    notes: "id, updatedAt",
+    focusSessions: "id, date",
+    focusActive: "id",
+    weights: "date",
   });
   return db;
 }

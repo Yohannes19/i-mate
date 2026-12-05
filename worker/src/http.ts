@@ -17,10 +17,11 @@ export function json(body: unknown, status = 200, extra: HeadersInit = {}): Resp
 
 const MAX_BODY_BYTES = 4096;
 
-/** Read a JSON body, refusing anything large or malformed (a reminder is tiny). */
-export async function readJson(request: Request): Promise<unknown> {
+/** Read a JSON body, refusing anything large or malformed (a reminder is tiny; the
+ * AI question, which carries a summary of the person's modules, is allowed more). */
+export async function readJson(request: Request, maxChars = MAX_BODY_BYTES): Promise<unknown> {
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw new HttpError(413, "That request is too large.");
+  if (text.length > maxChars) throw new HttpError(413, "That request is too large.");
   if (text === "") return {};
   try {
     return JSON.parse(text);

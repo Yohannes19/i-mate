@@ -22,8 +22,9 @@ export interface AppModule {
   /** The short summary shown on this module's tile on the Home screen. Home draws
    * the tile (icon, name, link), so every module looks the same in the launcher. */
   Summary: ComponentType;
-  /** A "+ Something" button on the Home screen, e.g. { label: "Expense", to: "/expenses?new=1" }. */
-  quickAdd?: { label: string; to: string };
+  /** Shown in the bottom tab bar (keep to three: it has room for few). Every module is
+   * always on the Home screen, tab or not. */
+  tab?: boolean;
   /** Further screens under this module, e.g. "/fitness/workout/:id". */
   routes?: ModuleRoute[];
 }

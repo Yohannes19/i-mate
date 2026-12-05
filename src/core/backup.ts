@@ -3,11 +3,14 @@ import {
   type Expense,
   type Habit,
   type HabitCheck,
+  type FocusSession,
   type JournalEntry,
+  type Note,
   type PersonalOSDB,
   type Reminder,
   type Setting,
   type Task,
+  type WeightEntry,
   type Workout,
   type WorkoutSet,
 } from "./db";
@@ -34,10 +37,14 @@ export interface Backup {
   habitChecks: HabitCheck[];
   journal: JournalEntry[];
   tasks: Task[];
+  /** Added with Notes, Focus and Body. */
+  notes: Note[];
+  focusSessions: FocusSession[];
+  weights: WeightEntry[];
 }
 
 export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Promise<Backup> {
-  const [expenses, workouts, sets, allSettings, reminders, habits, habitChecks, journal, tasks] = await Promise.all([
+  const [expenses, workouts, sets, allSettings, reminders, habits, habitChecks, journal, tasks, notes, focusSessions, weights] = await Promise.all([
     db.expenses.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
@@ -47,6 +54,9 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     db.habitChecks.toArray(),
     db.journal.toArray(),
     db.tasks.toArray(),
+    db.notes.toArray(),
+    db.focusSessions.toArray(),
+    db.weights.toArray(),
   ]);
   // The pairing token is a credential for THIS device, not your data: a backup file
   // that can be shared or lost must never contain it.
@@ -64,6 +74,9 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     habitChecks,
     journal,
     tasks,
+    notes,
+    focusSessions,
+    weights,
   };
 }
 
@@ -230,6 +243,48 @@ export function parseBackup(text: string): Backup {
     return t as unknown as Task;
   });
 
+  const notes = optional("notes").map((n, i) => {
+    if (
+      !isObject(n) ||
+      !isString(n.id) ||
+      typeof n.title !== "string" ||
+      typeof n.body !== "string" ||
+      typeof n.pinned !== "boolean" ||
+      !isWholeNumber(n.createdAt) ||
+      !isWholeNumber(n.updatedAt)
+    ) {
+      fail("note", i);
+    }
+    return n as unknown as Note;
+  });
+  const focusSessions = optional("focusSessions").map((f, i) => {
+    if (
+      !isObject(f) ||
+      !isString(f.id) ||
+      !isString(f.date) ||
+      !isISODate(f.date) ||
+      !isWholeNumber(f.minutes, 1) ||
+      typeof f.label !== "string" ||
+      !(f.taskId === null || isString(f.taskId)) ||
+      !isWholeNumber(f.endedAt)
+    ) {
+      fail("focus session", i);
+    }
+    return f as unknown as FocusSession;
+  });
+  const weights = optional("weights").map((w, i) => {
+    if (
+      !isObject(w) ||
+      !isString(w.date) ||
+      !isISODate(w.date) ||
+      !isWholeNumber(w.grams, 1) ||
+      !isWholeNumber(w.updatedAt)
+    ) {
+      fail("weight", i);
+    }
+    return w as unknown as WeightEntry;
+  });
+
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -243,6 +298,9 @@ export function parseBackup(text: string): Backup {
     habitChecks,
     journal,
     tasks,
+    notes,
+    focusSessions,
+    weights,
   };
 }
 
@@ -250,7 +308,7 @@ export function parseBackup(text: string): Backup {
 export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<void> {
   await db.transaction(
     "rw",
-    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.habits, db.habitChecks, db.journal, db.tasks],
+    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.habits, db.habitChecks, db.journal, db.tasks, db.notes, db.focusSessions, db.focusActive, db.weights],
     async () => {
     // Settings are replaced EXCEPT this device's own pairing, which a restore must not erase.
     const keep = (await db.settings.toArray()).filter((s) => DEVICE_ONLY_SETTINGS.includes(s.key));
@@ -264,6 +322,10 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
       db.habitChecks.clear(),
       db.journal.clear(),
       db.tasks.clear(),
+      db.notes.clear(),
+      db.focusSessions.clear(),
+      db.focusActive.clear(), // a running timer's reminder is gone after a restore, so the timer goes too
+      db.weights.clear(),
     ]);
     await db.settings.bulkAdd(keep);
     await db.reminders.bulkAdd(backup.reminders);
@@ -275,6 +337,9 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
     await db.habitChecks.bulkAdd(backup.habitChecks);
     await db.journal.bulkAdd(backup.journal);
     await db.tasks.bulkAdd(backup.tasks);
+    await db.notes.bulkAdd(backup.notes);
+    await db.focusSessions.bulkAdd(backup.focusSessions);
+    await db.weights.bulkAdd(backup.weights);
     },
   );
 }

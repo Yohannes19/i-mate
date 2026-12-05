@@ -20,4 +20,8 @@ migrations_dir = "migrations"
 VAPID_PUBLIC_KEY = "BA_ZyKqyGdzT-CNdV6pdF1FZQ3TtUDj3Bsgnb3aot5-hJsd8C4KfL35jfksF658okZ1nlynMVZORDzlXZQLbmj0"
 VAPID_SUBJECT = "https://personalos-2v9.pages.dev"
 # Websites allowed to call this API from a browser (the live app, and local testing).
+# Which Claude model answers "ask the Brain", and how many questions a device may ask per day.
+# The API key itself is a secret: `npx wrangler secret put ANTHROPIC_API_KEY --config worker/wrangler.toml`.
+AI_MODEL = "claude-sonnet-5-5"
+AI_DAILY_LIMIT = "30"
 ALLOWED_ORIGINS = "https://personalos-2v9.pages.dev,http://localhost:5173,http://localhost:4173"

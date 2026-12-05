@@ -81,3 +81,32 @@ export const ListIcon = (p: IconProps) => (
     <path d="M4 7l1.500 1.500L8 6M4 14l1.500 1.500L8 13M11 7h9M11 14h9M11 19h9M4 19h1" />
   </Svg>
 );
+
+/** A note with a folded corner. */
+export const NoteIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" />
+  </Svg>
+);
+
+/** A stopwatch: focus. */
+export const TimerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.500 1.500M9.500 3h5" />
+  </Svg>
+);
+
+/** A scale: body weight. */
+export const ScaleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.500 9.500a4.500 4 0 0 1 7 0M12 9.500l1.500-2" />
+  </Svg>
+);
+
+/** A spark of thought: the Brain. */
+export const BrainIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16.500l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z" />
+  </Svg>
+);

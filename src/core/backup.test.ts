@@ -172,3 +172,42 @@ describe("habits, journal and tasks in a backup", () => {
     expect(() => parseBackup(JSON.stringify(backup))).toThrow(/valid backup/);
   });
 });
+
+describe("notes, focus sessions and weights in a backup", () => {
+  async function seed() {
+    await db.notes.add({ id: "n1", title: "T", body: "B", pinned: true, createdAt: 1, updatedAt: 2 });
+    await db.focusSessions.add({ id: "1000", date: "2026-12-03", minutes: 25, label: "Report", taskId: null, endedAt: 5 });
+    await db.weights.add({ date: "2026-12-03", grams: 78400, updatedAt: 3 });
+  }
+  it("round-trips all three", async () => {
+    await seed();
+    const other = createDatabase(`test-${Math.random()}`);
+    await restoreBackup(other, parseBackup(JSON.stringify(await exportBackup(db))));
+    expect(await other.notes.toArray()).toEqual(await db.notes.toArray());
+    expect(await other.focusSessions.toArray()).toEqual(await db.focusSessions.toArray());
+    expect(await other.weights.toArray()).toEqual(await db.weights.toArray());
+  });
+  it("a restore also clears a running focus timer (its reminder is gone too)", async () => {
+    await db.focusActive.put({ id: "active", startedAt: 1, endsAt: 2, minutes: 25, label: "", taskId: null, reminderId: "r" });
+    await restoreBackup(db, parseBackup(JSON.stringify(await exportBackup(createDatabase(`test-${Math.random()}`)))));
+    expect(await db.focusActive.count()).toBe(0);
+  });
+  it("a running timer is never part of a backup", async () => {
+    await db.focusActive.put({ id: "active", startedAt: 1, endsAt: 2, minutes: 25, label: "", taskId: null, reminderId: "r" });
+    expect(JSON.stringify(await exportBackup(db))).not.toContain("focusActive");
+  });
+  it.each([
+    ["a note with no body field", (b: any) => ((b.notes = [{ id: "n", title: "t", pinned: false, createdAt: 1, updatedAt: 1 }]), b)],
+    ["a 0-minute focus session", (b: any) => ((b.focusSessions = [{ id: "1", date: "2026-12-03", minutes: 0, label: "", taskId: null, endedAt: 1 }]), b)],
+    ["a weight on a fake date", (b: any) => ((b.weights = [{ date: "2026-02-31", grams: 80000, updatedAt: 1 }]), b)],
+    ["a weight of 0", (b: any) => ((b.weights = [{ date: "2026-12-03", grams: 0, updatedAt: 1 }]), b)],
+  ])("rejects %s", async (_n, corrupt) => {
+    const backup = corrupt(JSON.parse(JSON.stringify(await exportBackup(db))));
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow(/valid backup/);
+  });
+  it("accepts an older file without them", async () => {
+    const old = JSON.parse(JSON.stringify(await exportBackup(db)));
+    for (const k of ["notes", "focusSessions", "weights"]) delete old[k];
+    expect(parseBackup(JSON.stringify(old)).notes).toEqual([]);
+  });
+});

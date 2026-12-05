@@ -1,15 +1,15 @@
 import { NavLink, Outlet } from "react-router";
+import { FocusWatcher } from "./FocusWatcher";
 import { ToastProvider } from "./Toast";
 import { useOnline } from "@/core/device";
 import { modules } from "@/modules";
 import { HomeIcon, SettingsIcon } from "./icons";
 
-/** The tab bar has room for Home, Settings and three more. Any further modules are
- * reached from the Home launcher, which always lists every module. */
-const TAB_MODULES = 3;
+/** The tab bar has room for Home, Settings and three modules (the ones marked `tab`).
+ * Every module is reached from the Home screen, which lists them all. */
 const NAV = [
   { to: "/", label: "Home", Icon: HomeIcon, end: true },
-  ...modules.slice(0, TAB_MODULES).map((m) => ({ to: m.path, label: m.name, Icon: m.Icon, end: false })),
+  ...modules.filter((m) => m.tab).map((m) => ({ to: m.path, label: m.name, Icon: m.Icon, end: false })),
   { to: "/settings", label: "Settings", Icon: SettingsIcon, end: false },
 ];
 
@@ -18,6 +18,7 @@ export function Shell() {
 
   return (
     <ToastProvider>
+    <FocusWatcher />
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         href="#main"

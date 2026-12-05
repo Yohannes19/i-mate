@@ -1,3 +1,4 @@
+import { answerQuestion, type AiClient, anthropicClient } from "./ai";
 import { authenticate, registerDevice } from "./auth";
 import type { Env, ExecutionContext, ScheduledController } from "./env";
 import { corsHeaders, HttpError, json, readJson } from "./http";
@@ -18,7 +19,12 @@ function vapidOf(env: Env): Vapid {
 }
 
 /** Route one request. Kept separate from `export default` so tests can call it. */
-export async function handle(request: Request, env: Env, now = Date.now()): Promise<Response> {
+export async function handle(
+  request: Request,
+  env: Env,
+  now = Date.now(),
+  deps: { makeAiClient?: (apiKey: string) => AiClient } = {},
+): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -74,6 +80,12 @@ export async function handle(request: Request, env: Env, now = Date.now()): Prom
       throw new HttpError(410, "This device's notification permission has expired. Turn them on again.");
     }
     return json({ result });
+  }
+
+  // "Ask Claude": a question plus a summary of the person's modules (see ai.ts).
+  if (method === "POST" && path === "/v1/ai/ask") {
+    const body = await readJson(request, 12_000);
+    return json(await answerQuestion(env, db, device.id, body, now, deps.makeAiClient ?? anthropicClient));
   }
 
   throw new HttpError(404, "Not found.");
