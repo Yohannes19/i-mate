@@ -5,6 +5,19 @@ import { FakeServer, TOKEN } from "./fakeServer";
 
 /** Write rows straight into IndexedDB, for set-ups too slow to click through. */
 async function seed(page: Page, store: string, rows: unknown[]) {
+  // A freshly deployed app can reload itself once (the service worker updating), which
+  // would cut this call off mid-way; writing the same rows again is harmless, so retry.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await writeRows(page, store, rows);
+    } catch (error) {
+      if (attempt >= 3 || !/context was destroyed|navigation/i.test(String(error))) throw error;
+      await page.waitForLoadState("load");
+    }
+  }
+}
+
+async function writeRows(page: Page, store: string, rows: unknown[]) {
   await page.evaluate(
     async ([name, items]) => {
       // Wait until the app has created the finished database (Dexie stores version 5 as 50):
