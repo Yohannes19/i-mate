@@ -18,6 +18,7 @@ import {
   restoreWorkout,
   setsOfWorkout,
 } from "./repo";
+import { plannedProgress } from "./plan";
 import { formatClock, formatSet, formatVolume, groupSetsByExercise, summarize } from "./stats";
 
 const FIELD = "mt-1.5 block h-14 w-full rounded-lg border border-control bg-surface px-4 text-xl";
@@ -44,6 +45,9 @@ export function WorkoutPage() {
   const workout = useLiveQuery(async () => (await db.workouts.get(id)) ?? null, [id]);
   const sets = useLiveQuery(() => setsOfWorkout(id), [id]);
   const names = useLiveQuery(() => exerciseNames(), []);
+  // The plan day this workout was started from, if any (null when there is none or it was deleted).
+  const planDayId = workout?.planDayId ?? null;
+  const planDay = useLiveQuery(async () => (planDayId ? ((await db.planDays.get(planDayId)) ?? null) : null), [planDayId]);
 
   const [typed, setTyped] = useState<string | null>(null); // null: follow the last exercise
   const [weight, setWeight] = useState("");
@@ -153,6 +157,43 @@ export function WorkoutPage() {
       </dl>
 
       <RestTimer since={lastSet?.createdAt} />
+
+      {planDay && (
+        <section aria-label="Workout plan" className="mt-5 rounded-xl border border-rule bg-surface p-4">
+          <h2 className="scoreboard text-3xl">The plan</h2>
+          <p className="text-base text-ink-soft">Tap an exercise to fill in the form below.</p>
+          <ul className="mt-2 space-y-2">
+            {plannedProgress(planDay, sets ?? []).map(({ exercise: e, logged, complete }) => (
+              <li key={e.name}>
+                <button
+                  type="button"
+                  aria-pressed={canonical.toLowerCase() === e.name.toLowerCase()}
+                  onClick={() => {
+                    setTyped(e.name);
+                    setReps(String(e.reps));
+                  }}
+                  className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border px-4 text-left text-lg ${
+                    canonical.toLowerCase() === e.name.toLowerCase() ? "border-ink bg-canvas" : "border-rule hover:bg-canvas"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">
+                      {complete && <span aria-hidden="true">&#10003; </span>}
+                      {e.name}
+                    </span>
+                    <span className="num block text-base text-ink-soft">
+                      {e.sets}&times;{e.reps} planned
+                    </span>
+                  </span>
+                  <span className="num shrink-0 text-base">
+                    {complete ? "Done" : `${logged} of ${e.sets}`}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-rule bg-surface p-4" noValidate>
         <h2 className="scoreboard text-3xl">Add a set</h2>

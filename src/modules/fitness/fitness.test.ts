@@ -115,6 +115,7 @@ describe("last time", () => {
     const today = await startWorkout("today", "2026-12-03", db);
     await addSet({ workoutId: old.id, exercise: "Bench press", reps: 8, weightGrams: 55000 }, db);
     await addSet({ workoutId: recent.id, exercise: "Bench press", reps: 8, weightGrams: 60000 }, db);
+    await new Promise((resolve) => setTimeout(resolve, 2)); // sets are ordered by creation time: don't let two tie
     await addSet({ workoutId: recent.id, exercise: "Bench press", reps: 7, weightGrams: 60000 }, db);
     await addSet({ workoutId: today.id, exercise: "Bench press", reps: 8, weightGrams: 62500 }, db);
 

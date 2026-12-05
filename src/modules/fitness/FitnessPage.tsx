@@ -6,6 +6,7 @@ import { addDays, formatDay } from "@/core/dates";
 import { db } from "@/core/db";
 import { useToday } from "@/core/useToday";
 import { formatEstimateKg } from "@/core/weight";
+import { PlanSection } from "./PlanSection";
 import { ProgressChart } from "./ProgressChart";
 import { exerciseNames, listWorkouts } from "./repo";
 import { StartSheet } from "./StartSheet";
@@ -40,14 +41,17 @@ export function FitnessPage() {
         </p>
       )}
 
+      <PlanSection />
+
       <button
         type="button"
         onClick={() => setStarting(true)}
-        className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-lg bg-primary text-lg font-semibold text-on-primary hover:bg-primary-hover"
+        className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-lg border border-control text-lg font-semibold hover:bg-canvas"
       >
         <PlusIcon />
         Start workout
       </button>
+      <p className="mt-2 text-base text-ink-soft">For a workout that isn&rsquo;t in your plan.</p>
 
       {names && names.length > 0 && exercise && (
         <section aria-label="Progress" className="mt-8 rounded-xl border border-rule bg-surface p-5">

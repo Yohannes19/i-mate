@@ -104,10 +104,19 @@ tables, and old backup files that contain them still restore (the extra data is 
   The Brain never reads another module's tables for answers. `brain/correlate.ts` connects modules
   (is mood different on days you work out?).
 - *Default (no AI model):* keyword rules on the phone. Nothing leaves the device.
-- *Optional cloud mode:* the "Ask Claude" switch sends the question plus the visible summary
-  ("What the Brain can see") to the Worker, which asks Claude. Journal text and expense notes are never in
+- *Optional cloud mode:* the "Ask Gemini" switch sends the question plus the visible summary
+  ("What the Brain can see") to the Worker, which asks Google Gemini. Journal text and expense notes are never in
   the summary. Off by default.
-- Server (`worker/src/ai.ts`): the key is a Worker secret, a per-device daily limit (`AI_DAILY_LIMIT`,
+- Server (`worker/src/ai.ts`, Google Gemini over its REST API): the key is a Worker secret, a per-device daily limit (`AI_DAILY_LIMIT`,
   default 30) caps cost, failures refund the question, logs hold only token counts. Turn it on with
-  `npx wrangler secret put ANTHROPIC_API_KEY --config worker/wrangler.toml`; change the model with `AI_MODEL`.
+  `npx wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml`; change the model with `AI_MODEL` (default `gemini-flash-lite-latest`; check in Google AI Studio which models your key can use for free).
 - After pulling: `npx wrangler d1 migrations apply personalos-db --remote --config worker/wrangler.toml`.
+
+## Workout plan (Fitness)
+
+A weekly plan of training days, each a list of exercises with sets x reps. The first time Fitness opens it is
+filled with a 4-day upper/lower starter plan; every day can be edited (one exercise per line: `Bench press 4x8`),
+added, deleted (Undo) or the whole plan reset. Starting a day creates a workout linked to it; the week
+(Monday to Sunday) shows how many plan days have a workout. Inside a workout, the plan is a checklist: tap an
+exercise to fill the form, and sets logged tick it off. The plan is stored in the `planDays` table (db v7) and is
+part of backups. The Brain knows this week's progress.

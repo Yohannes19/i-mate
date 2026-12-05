@@ -1,4 +1,4 @@
-import { answerQuestion, type AiClient, anthropicClient } from "./ai";
+import { answerQuestion, type AiClient, geminiClient } from "./ai";
 import { authenticate, registerDevice } from "./auth";
 import type { Env, ExecutionContext, ScheduledController } from "./env";
 import { corsHeaders, HttpError, json, readJson } from "./http";
@@ -82,10 +82,10 @@ export async function handle(
     return json({ result });
   }
 
-  // "Ask Claude": a question plus a summary of the person's modules (see ai.ts).
+  // "Ask the Brain": a question plus a summary of the person's modules (see ai.ts).
   if (method === "POST" && path === "/v1/ai/ask") {
     const body = await readJson(request, 12_000);
-    return json(await answerQuestion(env, db, device.id, body, now, deps.makeAiClient ?? anthropicClient));
+    return json(await answerQuestion(env, db, device.id, body, now, deps.makeAiClient ?? geminiClient));
   }
 
   throw new HttpError(404, "Not found.");

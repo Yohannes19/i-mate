@@ -21,20 +21,21 @@ export function Home() {
 
   return (
     <>
-      <h1 className="scoreboard text-5xl sm:text-6xl">{greeting(hour)}</h1>
+      {/* One centred column: greeting, then the Brain, then the grid, on a steady 24 px rhythm. */}
+      <h1 className="scoreboard text-center text-4xl sm:text-5xl">{greeting(hour)}</h1>
 
       {heroes.map(({ id, name, path, hero: Art }) => (
         <div key={id} className="mt-6 flex justify-center">
-          <Link to={path} className="group flex flex-col items-center gap-3 rounded-full">
-            <span className="flex h-44 w-44 items-center justify-center rounded-full border-2 border-ink bg-surface text-ink group-hover:bg-canvas sm:h-52 sm:w-52">
-              {Art && <Art className="h-28 w-28 sm:h-32 sm:w-32" />}
+          <Link to={path} className="group flex flex-col items-center gap-2 rounded-full">
+            <span className="flex h-40 w-40 items-center justify-center rounded-full border-2 border-ink bg-surface text-ink group-hover:bg-canvas sm:h-48 sm:w-48">
+              {Art && <Art className="h-24 w-24 sm:h-28 sm:w-28" />}
             </span>
-            <span className="scoreboard text-4xl">{name}</span>
+            <span className="scoreboard text-3xl">{name}</span>
           </Link>
         </div>
       ))}
 
-      <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" aria-label="Modules">
+      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" aria-label="Modules">
         {tiles.map(({ id, name, path, Icon }) => (
           <li key={id} className="min-w-0">
             <Link

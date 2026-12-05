@@ -3,6 +3,7 @@ import {
   type Expense,
   type JournalEntry,
   type PersonalOSDB,
+  type PlanDay,
   type Reminder,
   type Setting,
   type Workout,
@@ -28,16 +29,19 @@ export interface Backup {
   reminders: Reminder[];
   /** Added with the Journal; older files simply have none. */
   journal: JournalEntry[];
+  /** Added with the workout plan; older files simply have none. */
+  planDays: PlanDay[];
 }
 
 export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Promise<Backup> {
-  const [expenses, workouts, sets, allSettings, reminders, journal] = await Promise.all([
+  const [expenses, workouts, sets, allSettings, reminders, journal, planDays] = await Promise.all([
     db.expenses.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
     db.settings.toArray(),
     db.reminders.toArray(),
     db.journal.toArray(),
+    db.planDays.toArray(),
   ]);
   // The pairing token is a credential for THIS device, not your data: a backup file
   // that can be shared or lost must never contain it.
@@ -52,6 +56,7 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     settings,
     reminders,
     journal,
+    planDays,
   };
 }
 
@@ -183,6 +188,23 @@ export function parseBackup(text: string): Backup {
     }
     return j as unknown as JournalEntry;
   });
+  const planDays = optional("planDays").map((p, i) => {
+    if (
+      !isObject(p) ||
+      !isString(p.id) ||
+      !isString(p.name) ||
+      !isWholeNumber(p.order) ||
+      !Array.isArray(p.exercises) ||
+      p.exercises.length > 20 ||
+      !p.exercises.every(
+        (e) => isObject(e) && isString(e.name) && isWholeNumber(e.sets, 1) && (e.sets as number) <= 10 && isWholeNumber(e.reps, 1) && (e.reps as number) <= 100,
+      )
+    ) {
+      fail("plan day", i);
+    }
+    return p as unknown as PlanDay;
+  });
+
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -193,6 +215,7 @@ export function parseBackup(text: string): Backup {
     settings,
     reminders,
     journal,
+    planDays,
   };
 }
 
@@ -200,7 +223,7 @@ export function parseBackup(text: string): Backup {
 export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<void> {
   await db.transaction(
     "rw",
-    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.journal],
+    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.journal, db.planDays],
     async () => {
     // Settings are replaced EXCEPT this device's own pairing, which a restore must not erase.
     const keep = (await db.settings.toArray()).filter((s) => DEVICE_ONLY_SETTINGS.includes(s.key));
@@ -211,6 +234,7 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
       db.settings.clear(),
       db.reminders.clear(),
       db.journal.clear(),
+      db.planDays.clear(),
     ]);
     await db.settings.bulkAdd(keep);
     await db.reminders.bulkAdd(backup.reminders);
@@ -219,6 +243,7 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
     await db.sets.bulkAdd(backup.sets);
     await db.settings.bulkAdd(backup.settings);
     await db.journal.bulkAdd(backup.journal);
+    await db.planDays.bulkAdd(backup.planDays);
     },
   );
 }

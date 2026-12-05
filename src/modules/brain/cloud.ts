@@ -1,7 +1,7 @@
 import { api, ApiError, API_URL, getToken } from "@/core/api";
 import { db, type PersonalOSDB } from "@/core/db";
 
-/** Whether the person has chosen to let questions go to Claude. Off unless switched on. */
+/** Whether the person has chosen to let questions go to Gemini. Off unless switched on. */
 export async function isCloudOn(d: PersonalOSDB = db): Promise<boolean> {
   return (await d.settings.get("cloudAi"))?.value === 1;
 }
@@ -12,7 +12,7 @@ export async function setCloud(on: boolean, d: PersonalOSDB = db): Promise<void>
 
 export type CloudAnswer = { ok: true; text: string } | { ok: false; message: string };
 
-/** Send one question and the approved summary to the server, which asks Claude. */
+/** Send one question and the approved summary to the server, which asks Gemini. */
 export async function askCloud(question: string, context: string): Promise<CloudAnswer> {
   if (!API_URL) return { ok: false, message: "The server address isn't set up." };
   const token = await getToken();

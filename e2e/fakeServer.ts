@@ -19,7 +19,7 @@ export class FakeServer {
   inbox: { id: string; title: string; createdAt: number }[] = [];
   /** Make the server unreachable (as if the phone had no signal). */
   down = false;
-  /** How the fake "ask Claude" endpoint behaves. */
+  /** How the fake "ask the cloud AI" endpoint behaves. */
   ai: "ok" | "unset" | "busy" = "ok";
   askedWith: { question: string; context: string }[] = [];
 
@@ -72,7 +72,7 @@ export class FakeServer {
         if (this.ai === "unset") return send(503, { error: "The AI isn't set up on the server yet." });
         if (this.ai === "busy") return send(503, { error: "The AI is busy. Try again in a minute." });
         this.askedWith.push({ question: body.question, context: body.context });
-        return send(200, { answer: `Claude says: ${body.question}` });
+        return send(200, { answer: `Gemini says: ${body.question}` });
       }
       if (url.pathname === "/v1/test-push") {
         this.inbox.push({ id: `test-${this.calls.length}`, title: "Test: notifications are working.", createdAt: Date.now() });

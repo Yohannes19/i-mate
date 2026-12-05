@@ -13,8 +13,8 @@ interface Message {
   id: number;
   role: "you" | "brain";
   text: string;
-  /** Who answered: this phone's rules, or Claude in the cloud. Always shown. */
-  source?: "phone" | "claude";
+  /** Who answered: this phone's rules, or Gemini in the cloud. Always shown. */
+  source?: "phone" | "gemini";
   note?: string;
 }
 
@@ -67,13 +67,13 @@ export function BrainPage() {
     if (cloudOn && cloudAvailable) {
       const res = await askCloud(q, buildContext(today, freshDigests, freshPatterns));
       reply = res.ok
-        ? { id: nextId.current++, role: "brain", text: res.text, source: "claude" }
+        ? { id: nextId.current++, role: "brain", text: res.text, source: "gemini" }
         : {
             id: nextId.current++,
             role: "brain",
             text: localAnswer(q, freshDigests, freshPatterns),
             source: "phone",
-            note: `Claude couldn't answer: ${res.message} Answered on this phone instead.`,
+            note: `Gemini couldn't answer: ${res.message} Answered on this phone instead.`,
           };
     } else {
       reply = { id: nextId.current++, role: "brain", text: localAnswer(q, freshDigests, freshPatterns), source: "phone" };
@@ -89,7 +89,7 @@ export function BrainPage() {
 
       <section aria-label="How answers are made" className="mt-5 rounded-xl border border-rule bg-surface p-4 text-base">
         <p>
-          <strong>{cloudOn && cloudAvailable ? "Claude (cloud)" : "On this phone, no AI model"}</strong>
+          <strong>{cloudOn && cloudAvailable ? "Gemini (cloud)" : "On this phone, no AI model"}</strong>
           {cloudOn && cloudAvailable ? " writes the answers from the summary below." : ": answers come from simple rules over your modules. Nothing leaves this phone."}
         </p>
         {cloudAvailable && (
@@ -98,7 +98,7 @@ export function BrainPage() {
                 setChosenCloud(e.target.checked);
                 void setCloud(e.target.checked);
               }} />
-            Ask Claude in the cloud for smarter answers
+            Ask Gemini in the cloud for smarter answers
           </label>
         )}
         {cloudOn && paired === false && (
@@ -106,7 +106,7 @@ export function BrainPage() {
             This device isn&rsquo;t paired with your server yet. <Link to="/reminders" className="underline underline-offset-4">Pair it from Reminders</Link>, then ask again.
           </p>
         )}
-        {cloudOn && <p className="mt-2 text-ink-soft">Each question sends the summary under &ldquo;What the Brain can see&rdquo; plus your question to the server, which asks Claude. Nothing else is sent.</p>}
+        {cloudOn && <p className="mt-2 text-ink-soft">Each question sends the summary under &ldquo;What the Brain can see&rdquo; plus your question to your server, which asks Google&rsquo;s Gemini. Nothing else is sent. On Google&rsquo;s free tier, Google&rsquo;s terms may allow it to use this text to improve its products, so keep the switch off if that matters to you.</p>}
       </section>
 
       {patterns.length > 0 && (
@@ -123,11 +123,11 @@ export function BrainPage() {
       <div role="log" aria-label="Conversation" aria-live="polite" className="mt-5 space-y-3">
         {messages.map((m) => (
           <div key={m.id} className={m.role === "you" ? "ml-8 rounded-2xl bg-primary px-4 py-3 text-on-primary" : "mr-4 rounded-2xl border border-rule bg-surface px-4 py-3"}>
-            <p className="sr-only">{m.role === "you" ? "You asked" : m.source === "claude" ? "Claude answered" : "Answered on this phone"}</p>
+            <p className="sr-only">{m.role === "you" ? "You asked" : m.source === "gemini" ? "Gemini answered" : "Answered on this phone"}</p>
             <p className="whitespace-pre-wrap text-lg">{m.text}</p>
             {m.role === "brain" && (
               <p className="mt-2 text-sm text-ink-soft" aria-hidden="true">
-                {m.source === "claude" ? "Claude (cloud)" : "On this phone"}
+                {m.source === "gemini" ? "Gemini (cloud)" : "On this phone"}
               </p>
             )}
             {m.note && <p className="mt-1 text-sm text-accent">{m.note}</p>}

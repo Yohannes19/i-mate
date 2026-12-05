@@ -169,7 +169,7 @@ describe("modules that were removed from the app", () => {
       weights: [{ date: "2026-12-03", grams: 80000, updatedAt: 1 }],
     });
     const parsed = parseBackup(JSON.stringify(file));
-    expect(Object.keys(parsed).sort()).toEqual(["app", "exportedAt", "expenses", "journal", "reminders", "sets", "settings", "version", "workouts"].sort());
+    expect(Object.keys(parsed).sort()).toEqual(["app", "exportedAt", "expenses", "journal", "planDays", "reminders", "sets", "settings", "version", "workouts"].sort());
     const other = createDatabase(`test-${Math.random()}`);
     await restoreBackup(other, parsed);
     expect(await other.expenses.count()).toBe(1);
@@ -195,8 +195,34 @@ describe("modules that were removed from the app", () => {
     const after = createDatabase(name); // the app's current schema
     await after.open();
     const tables = after.tables.map((t) => t.name).sort();
-    expect(tables).toEqual(["expenses", "journal", "outbox", "reminders", "sets", "settings", "workouts"]);
+    expect(tables).toEqual(["expenses", "journal", "outbox", "planDays", "reminders", "sets", "settings", "workouts"]);
     expect(await after.expenses.count()).toBe(1); // untouched
     expect((await after.journal.get("2026-12-03"))?.text).toBe("kept"); // untouched
+  });
+});
+
+describe("the workout plan in a backup", () => {
+  const day = { id: "p1", name: "Upper A", order: 0, exercises: [{ name: "Bench press", sets: 4, reps: 8 }] };
+  it("round-trips, and a restore replaces the plan rather than merging", async () => {
+    await db.planDays.add(day);
+    const file = JSON.stringify(await exportBackup(db));
+    const other = createDatabase(`test-${Math.random()}`);
+    await other.planDays.add({ ...day, id: "old", name: "Old plan" });
+    await restoreBackup(other, parseBackup(file));
+    expect(await other.planDays.toArray()).toEqual([day]);
+  });
+  it("an older file with no plan still loads", async () => {
+    const old = JSON.parse(JSON.stringify(await exportBackup(db)));
+    delete old.planDays;
+    expect(parseBackup(JSON.stringify(old)).planDays).toEqual([]);
+  });
+  it.each([
+    ["a day with no exercises list", (b: any) => ((b.planDays = [{ id: "p", name: "x", order: 0 }]), b)],
+    ["an exercise with 0 sets", (b: any) => ((b.planDays = [{ id: "p", name: "x", order: 0, exercises: [{ name: "a", sets: 0, reps: 5 }] }]), b)],
+    ["an exercise with 500 reps", (b: any) => ((b.planDays = [{ id: "p", name: "x", order: 0, exercises: [{ name: "a", sets: 3, reps: 500 }] }]), b)],
+    ["a plan day that is not an object", (b: any) => ((b.planDays = ["nope"]), b)],
+  ])("rejects %s", async (_n, corrupt) => {
+    const backup = corrupt(JSON.parse(JSON.stringify(await exportBackup(db))));
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow(/valid backup/);
   });
 });

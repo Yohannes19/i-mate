@@ -170,36 +170,36 @@ test.describe("the brain", () => {
     await expect(patterns).toContainText("not proof of cause");
   });
 
-  test("with cloud on and the device paired, the question goes to Claude with the shown summary", async ({ page }) => {
+  test("with cloud on and the device paired, the question goes to Gemini with the shown summary", async ({ page }) => {
     await page.goto("/");
     await seed(page, "settings", [{ key: "apiToken", value: TOKEN }]);
     await page.goto("/brain");
-    await page.getByLabel("Ask Claude in the cloud for smarter answers").check();
-    await expect(page.getByText("Claude (cloud)", { exact: true }).first()).toBeVisible();
+    await page.getByLabel("Ask Gemini in the cloud for smarter answers").check();
+    await expect(page.getByText("Gemini (cloud)", { exact: true }).first()).toBeVisible();
     await page.getByLabel("Ask a question").fill("How is my week going?");
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     const log = page.getByRole("log", { name: "Conversation" });
-    await expect(log).toContainText("Claude says: How is my week going?");
+    await expect(log).toContainText("Gemini says: How is my week going?");
     expect(server.askedWith).toHaveLength(1);
     expect(server.askedWith[0].context).toMatch(/^Today is \d{4}-\d{2}-\d{2}\./);
     expect(server.askedWith[0].context).toContain("## Expenses");
   });
 
-  test("when Claude is unavailable it falls back to the phone and says so", async ({ page }) => {
+  test("when Gemini is unavailable it falls back to the phone and says so", async ({ page }) => {
     await page.goto("/");
     await seed(page, "settings", [{ key: "apiToken", value: TOKEN }]);
     server.ai = "busy";
     await page.goto("/brain");
-    await page.getByLabel("Ask Claude in the cloud for smarter answers").check();
+    await page.getByLabel("Ask Gemini in the cloud for smarter answers").check();
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
     const log = page.getByRole("log", { name: "Conversation" });
-    await expect(log).toContainText("Claude couldn't answer: The AI is busy. Try again in a minute. Answered on this phone instead.");
+    await expect(log).toContainText("Gemini couldn't answer: The AI is busy. Try again in a minute. Answered on this phone instead.");
     await expect(log).toContainText("Expenses"); // and it still answered
   });
 
   test("cloud on but not paired explains how to pair, and still answers locally", async ({ page }) => {
     await page.goto("/brain");
-    await page.getByLabel("Ask Claude in the cloud for smarter answers").check();
+    await page.getByLabel("Ask Gemini in the cloud for smarter answers").check();
     await expect(page.getByText(/isn.t paired with your server yet/)).toBeVisible();
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("isn't paired");
@@ -209,7 +209,7 @@ test.describe("the brain", () => {
 
   test("cloud mode is off by default and nothing is sent until it is switched on", async ({ page }) => {
     await page.goto("/brain");
-    await expect(page.getByLabel("Ask Claude in the cloud for smarter answers")).not.toBeChecked();
+    await expect(page.getByLabel("Ask Gemini in the cloud for smarter answers")).not.toBeChecked();
     await page.getByRole("button", { name: "Give me an overview of today" }).click();
     await expect(page.getByRole("log", { name: "Conversation" })).toContainText("Expenses");
     expect(server.calls.filter((c) => c.path === "/v1/ai/ask")).toHaveLength(0);

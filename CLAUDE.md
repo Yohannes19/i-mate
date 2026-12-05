@@ -66,3 +66,7 @@ Separate from the owner's DineOps project.
 - Modules now: Brain, Expenses, Fitness, Reminders, Journal. db v6 DROPS the tables of removed modules (never edit old `db.version` blocks; add a new one). A journal entry's key is its date.
 - A module the Brain should know about calls `registerInsight` (plain-sentence facts, no free text). Cloud AI is opt-in, shows exactly what is sent, and the Worker holds the key. Worker migration 0002 = `ai_usage` (daily AI quota).
 - Home = Brain circle (`hero` art on the module) + grid of tiles (`grid-cols-2`, never one column) with only icon + name. Layout is tested at 320/390/768/1280 px.
+- Cloud AI is Google Gemini (REST, key in the `x-goog-api-key` header; secret `GEMINI_API_KEY`, var `AI_MODEL`). The `AiClient` interface in `worker/src/ai.ts` is the seam: swapping provider means one new client and its tests.
+- Fitness plan: `planDays` table (db v7), starter plan seeded once (`fitnessPlanSeeded` setting, which is part of backups). Workouts started from a day carry `planDayId`. Week = Monday to Sunday.
+- Home is one centred column: greeting, Brain circle, tile grid.
+

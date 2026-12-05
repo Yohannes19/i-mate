@@ -2,7 +2,7 @@ import type { Digest } from "../insights";
 
 /** Answers on this phone with NO AI model: keyword matching over what each module
  * reports about itself. It is honest and instant, and it is also the baseline that
- * the cloud model (Claude) is measured against: you can ask the same question both
+ * the cloud model (Gemini) is measured against: you can ask the same question both
  * ways and see exactly what a language model adds. */
 
 const OVERVIEW = /\b(overview|summary|summarise|summarize|everything|recap|status|how am i|how('| i)?s it going|all)\b|\btoday\b|\bthis week\b/;

@@ -70,12 +70,13 @@ function InstallSection() {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Everything a backup holds, in words: "2 expenses, 1 workout, 3 journal entries". Empty kinds are left out. */
-function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "journal">): string {
+function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "journal" | "planDays">): string {
   const parts = [
     b.expenses.length && plural(b.expenses.length, "expense"),
     b.workouts.length && plural(b.workouts.length, "workout"),
     b.reminders.length && plural(b.reminders.length, "reminder"),
     b.journal.length && plural(b.journal.length, "journal entry", "journal entries"),
+    b.planDays.length && plural(b.planDays.length, "plan day"),
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "no data";
 }

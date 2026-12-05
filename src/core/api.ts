@@ -80,7 +80,7 @@ export const api = {
   deleteReminder: (token: string, id: string) =>
     request(`/v1/reminders/${encodeURIComponent(id)}`, { method: "DELETE", token }),
   testPush: (token: string) => request<{ result: string }>("/v1/test-push", { method: "POST", token }),
-  /** Ask Claude (optional). `context` is the text summary of the modules the person approved. */
+  /** Ask the cloud AI (optional). `context` is the text summary of the modules the person approved. */
   askAi: (token: string, question: string, context: string) =>
     request<{ answer: string }>("/v1/ai/ask", { method: "POST", token, body: { question, context } }),
 };

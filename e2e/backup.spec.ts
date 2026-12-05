@@ -32,7 +32,8 @@ test("a backup can be saved and restored, bringing everything back", async ({ pa
   expect(saved).toMatchObject({ app: "personalos", version: 1 });
   expect(saved.expenses).toHaveLength(1);
   expect(saved.sets).toHaveLength(1);
-  expect(saved.settings).toEqual([{ key: "monthlyBudgetCents", value: 25000 }]);
+  expect(saved.settings).toEqual(expect.arrayContaining([{ key: "monthlyBudgetCents", value: 25000 }]));
+  expect(saved.planDays).toHaveLength(4); // the weekly plan is part of the backup
 
   // Wipe the device: delete the expense and the workout.
   await page.goto("/expenses");
@@ -50,7 +51,7 @@ test("a backup can be saved and restored, bringing everything back", async ({ pa
   await expect(confirm).toContainText("1 expense, 1 workout");
   await expect(confirm.getByRole("button", { name: "Keep my data" })).toBeFocused(); // safe choice first
   await confirm.getByRole("button", { name: "Replace everything" }).click();
-  await expect(page.getByText("Restored 1 expense, 1 workout.")).toBeVisible();
+  await expect(page.getByText("Restored 1 expense, 1 workout, 4 plan days.")).toBeVisible();
 
   await page.goto("/expenses");
   await expect(page.getByRole("region", { name: "Expenses" })).toContainText("bagel");

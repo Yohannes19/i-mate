@@ -1,15 +1,16 @@
-import Anthropic from "@anthropic-ai/sdk";
 import type { Db, Env } from "./env";
 import { HttpError } from "./http";
 
-/** The optional "ask Claude" feature. The phone sends a question plus a short text
- * summary of the person's modules; Claude answers from that summary only. The
- * API key lives here as a Worker secret and never reaches the phone. */
+/** The optional "ask the Brain" feature. The phone sends a question plus a short text
+ * summary of the person's modules; Gemini answers from that summary only. The API key
+ * lives here as a Worker secret and never reaches the phone. */
 
 export const QUESTION_MAX = 500;
 export const CONTEXT_MAX = 8000;
 export const DEFAULT_DAILY_LIMIT = 30;
-export const DEFAULT_MODEL = "claude-sonnet-5-5";
+/** An alias that always points at Google's current small, free-tier-friendly model, so the
+ * app doesn't break when a named model is retired. Change it with the AI_MODEL variable. */
+export const DEFAULT_MODEL = "gemini-flash-lite-latest";
 
 export const SYSTEM_PROMPT = [
   "You are the assistant inside personalOS, one person's private app for expenses, fitness, reminders and a mood journal.",
@@ -31,23 +32,42 @@ export interface AiClient {
   complete(args: { model: string; system: string; question: string; context: string }): Promise<AiResult>;
 }
 
-/** The real client, built on the official Anthropic SDK. Tests pass a fake instead. */
-export function anthropicClient(apiKey: string): AiClient {
-  const client = new Anthropic({ apiKey });
+interface GeminiResponse {
+  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+}
+
+/** The real client: Google's Gemini REST API. `fetchFn` is swapped for a fake in tests. */
+export function geminiClient(apiKey: string, fetchFn: typeof fetch = fetch): AiClient {
   return {
     async complete({ model, system, question, context }) {
-      const res = await client.messages.create({
-        model,
-        max_tokens: 600,
-        system,
-        messages: [{ role: "user", content: `<facts>\n${context}\n</facts>\n\nQuestion: ${question}` }],
-      });
-      if ((res.stop_reason as string) === "refusal") throw new HttpError(502, "The AI declined to answer that.");
-      const text = res.content
-        .flatMap((block) => (block.type === "text" ? [block.text] : []))
-        .join("")
-        .trim();
-      return { text, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens };
+      const response = await fetchFn(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          // The key goes in a header, not the address: addresses end up in logs.
+          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text: `<facts>\n${context}\n</facts>\n\nQuestion: ${question}` }] }],
+            generationConfig: { maxOutputTokens: 1024, temperature: 0.3 },
+          }),
+        },
+      );
+      if (!response.ok) throw Object.assign(new Error(`gemini ${response.status}`), { status: response.status });
+      const data = (await response.json()) as GeminiResponse;
+      if (data.promptFeedback?.blockReason) throw new HttpError(502, "The AI declined to answer that.");
+      const candidate = data.candidates?.[0];
+      if (candidate?.finishReason === "SAFETY" || candidate?.finishReason === "RECITATION") {
+        throw new HttpError(502, "The AI declined to answer that.");
+      }
+      const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? "").join("").trim();
+      return {
+        text,
+        inputTokens: data.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: data.usageMetadata?.candidatesTokenCount ?? 0,
+      };
     },
   };
 }
@@ -93,9 +113,9 @@ export async function answerQuestion(
   deviceId: string,
   body: unknown,
   now: number,
-  makeClient: (apiKey: string) => AiClient = anthropicClient,
+  makeClient: (apiKey: string) => AiClient = geminiClient,
 ): Promise<{ answer: string }> {
-  if (!env.ANTHROPIC_API_KEY) throw new HttpError(503, "The AI isn't set up on the server yet.");
+  if (!env.GEMINI_API_KEY) throw new HttpError(503, "The AI isn't set up on the server yet.");
   const { question, context } = validateAsk(body);
   const limit = Number(env.AI_DAILY_LIMIT) > 0 ? Number(env.AI_DAILY_LIMIT) : DEFAULT_DAILY_LIMIT;
   await takeOne(db, deviceId, now, limit);
@@ -103,7 +123,7 @@ export async function answerQuestion(
   const model = env.AI_MODEL || DEFAULT_MODEL;
   let result: AiResult;
   try {
-    result = await makeClient(env.ANTHROPIC_API_KEY).complete({ model, system: SYSTEM_PROMPT, question, context });
+    result = await makeClient(env.GEMINI_API_KEY).complete({ model, system: SYSTEM_PROMPT, question, context });
   } catch (error) {
     await giveBack(db, deviceId, now); // a failed answer shouldn't use up the allowance
     if (error instanceof HttpError) throw error;

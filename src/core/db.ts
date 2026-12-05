@@ -32,6 +32,24 @@ export interface Workout {
   date: ISODate;
   name: string;
   createdAt: number;
+  /** The plan day this workout was started from, if any (older workouts have none). */
+  planDayId?: string | null;
+}
+
+/** One exercise in the plan: what to do and how many sets of how many reps. */
+export interface PlanExercise {
+  name: string;
+  sets: number;
+  reps: number;
+}
+
+/** One training day of the weekly plan, e.g. "Upper A" with its list of exercises. */
+export interface PlanDay {
+  id: string;
+  name: string;
+  /** Position in the week's order, starting at 0. */
+  order: number;
+  exercises: PlanExercise[];
 }
 
 export interface WorkoutSet {
@@ -101,6 +119,7 @@ export type PersonalOSDB = Dexie & {
   settings: EntityTable<Setting, "key">;
   reminders: EntityTable<Reminder, "id">;
   journal: EntityTable<JournalEntry, "date">;
+  planDays: EntityTable<PlanDay, "id">;
   outbox: EntityTable<OutboxItem, "id">;
 };
 
@@ -143,6 +162,8 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
     focusActive: null,
     weights: null,
   });
+  // Version 7: the weekly workout plan.
+  db.version(7).stores({ planDays: "id, order" });
   return db;
 }
 
