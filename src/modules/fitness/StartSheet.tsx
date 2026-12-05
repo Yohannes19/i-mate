@@ -23,6 +23,7 @@ export function StartSheet({ recentNames, onClose }: { recentNames: string[]; on
   return (
     <Sheet title="Start workout" onClose={onClose}>
       <form onSubmit={start} className="space-y-5 px-5 py-5">
+        <p className="text-base text-ink-soft">For a workout that isn&rsquo;t in your plan. To follow the plan, press Start on a day.</p>
         <div>
           <label htmlFor="workout-name" className="text-base font-medium">
             Name <span className="font-normal text-ink-soft">(optional)</span>

@@ -181,7 +181,7 @@ export function BrainPage() {
             onChange={(e) => setQuestion(e.target.value)}
             className="block h-14 min-w-0 flex-1 rounded-lg border border-control bg-surface px-4 text-lg"
           />
-          <button type="submit" disabled={busy || !question.trim()} className="h-14 shrink-0 rounded-lg bg-primary px-5 text-lg font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60">
+          <button type="submit" disabled={busy} className="h-14 shrink-0 rounded-lg bg-primary px-5 text-lg font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60">
             Ask
           </button>
         </div>

@@ -20,7 +20,7 @@ export function Home() {
   const tiles = modules.filter((m) => !m.hero);
 
   return (
-    <>
+    <div className="flex min-h-[calc(100dvh-9rem)] flex-col justify-center lg:min-h-0">
       {/* One centred column: greeting, then the Brain, then the grid, on a steady 24 px rhythm. */}
       <h1 className="scoreboard text-center text-4xl sm:text-5xl">{greeting(hour)}</h1>
 
@@ -50,6 +50,6 @@ export function Home() {
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
