@@ -67,10 +67,29 @@ function InstallSection() {
   );
 }
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Everything a backup holds, in words: "2 expenses, 1 workout, 3 habits". Empty kinds are left out. */
+function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "habits" | "journal" | "tasks">): string {
+  const parts = [
+    b.expenses.length && plural(b.expenses.length, "expense"),
+    b.workouts.length && plural(b.workouts.length, "workout"),
+    b.reminders.length && plural(b.reminders.length, "reminder"),
+    b.habits.length && plural(b.habits.length, "habit"),
+    b.journal.length && plural(b.journal.length, "journal entry", "journal entries"),
+    b.tasks.length && plural(b.tasks.length, "task"),
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : "no data";
+}
+
 function DataSection() {
   const counts = useLiveQuery(async () => ({
     expenses: await db.expenses.count(),
     workouts: await db.workouts.count(),
+    reminders: await db.reminders.count(),
+    habits: await db.habits.count(),
+    journal: await db.journal.count(),
+    tasks: await db.tasks.count(),
   }));
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -125,7 +144,7 @@ function DataSection() {
     await restoreBackup(db, pending);
     setMessage({
       kind: "ok",
-      text: `Restored ${pending.expenses.length} expenses and ${pending.workouts.length} workouts.`,
+      text: `Restored ${describe(pending)}.`,
     });
     setPending(null);
   }
@@ -135,7 +154,11 @@ function DataSection() {
       <p>
         Stored on this device:{" "}
         <strong className="num">{counts?.expenses ?? 0}</strong> expenses,{" "}
-        <strong className="num">{counts?.workouts ?? 0}</strong> workouts.
+        <strong className="num">{counts?.workouts ?? 0}</strong> workouts,{" "}
+        <strong className="num">{counts?.reminders ?? 0}</strong> reminders,{" "}
+        <strong className="num">{counts?.habits ?? 0}</strong> habits,{" "}
+        <strong className="num">{counts?.journal ?? 0}</strong> journal entries,{" "}
+        <strong className="num">{counts?.tasks ?? 0}</strong> tasks.
       </p>
       <p className="text-ink-soft">
         There is no copy anywhere else. If this phone is lost or its browser data is cleared,
@@ -164,8 +187,8 @@ function DataSection() {
         <div role="group" aria-label="Confirm restore" className="rounded-lg border border-accent p-4">
           <p className="font-semibold">Replace everything on this device with this backup?</p>
           <p className="mt-1 text-ink-soft">
-            The backup has {pending.expenses.length} expenses and {pending.workouts.length}{" "}
-            workouts. What is on this device now will be removed, and that can&rsquo;t be undone.
+            The backup has {describe(pending)}. Everything on this device now will be removed,
+            and that can&rsquo;t be undone.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <button type="button" autoFocus className={QUIET} onClick={() => setPending(null)}>

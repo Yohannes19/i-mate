@@ -19,6 +19,7 @@ const FIELD = "mt-1.5 block h-14 w-full rounded-lg border border-control bg-surf
 export interface ReminderPrefill {
   title: string;
   dueAt: number;
+  repeat?: Repeat;
   link?: EntityRef | null;
 }
 
@@ -42,7 +43,7 @@ export function ReminderSheet({
     const start = reminder?.dueAt ?? prefill?.dueAt ?? quickTimes(opened, timeZone)[0].at;
     return instantToLocalInput(start, timeZone);
   });
-  const [repeat, setRepeat] = useState<Repeat>(reminder?.repeat ?? "none");
+  const [repeat, setRepeat] = useState<Repeat>(reminder?.repeat ?? prefill?.repeat ?? "none");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const link = reminder?.link ?? prefill?.link ?? null;

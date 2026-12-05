@@ -280,14 +280,14 @@ test("a workout can create a linked reminder, which links back", async ({ page }
 test("the Home screen is a launcher: a tile per module, each opening that module", async ({ page }) => {
   await page.goto("/");
   const tiles = page.getByRole("list", { name: "Modules" });
-  await expect(tiles.getByRole("link")).toHaveCount(3);
-  for (const name of ["Expenses", "Fitness", "Reminders"]) await expect(tiles.getByRole("link", { name })).toBeVisible();
+  await expect(tiles.getByRole("link")).toHaveCount(6);
+  for (const name of ["Expenses", "Fitness", "Reminders", "Habits", "Journal", "Tasks"]) await expect(tiles.getByRole("link", { name })).toBeVisible();
   await tiles.getByRole("link", { name: /Reminders/ }).click();
   await expect(page).toHaveURL(/\/reminders$/);
 
   await page.goto("/");
   const quick = page.getByRole("list", { name: "Quick add" });
-  await expect(quick.getByRole("link")).toHaveCount(3);
+  await expect(quick.getByRole("link")).toHaveCount(6);
   await quick.getByRole("link", { name: "Reminder" }).click();
   await expect(page.getByRole("dialog", { name: "New reminder" })).toBeVisible();
 });

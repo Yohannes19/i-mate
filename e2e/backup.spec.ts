@@ -47,10 +47,10 @@ test("a backup can be saved and restored, bringing everything back", async ({ pa
   // Restore: choosing the file asks first, and only then replaces.
   await page.locator('input[type="file"]').setInputFiles(file);
   const confirm = page.getByRole("group", { name: "Confirm restore" });
-  await expect(confirm).toContainText("1 expenses and 1");
+  await expect(confirm).toContainText("1 expense, 1 workout");
   await expect(confirm.getByRole("button", { name: "Keep my data" })).toBeFocused(); // safe choice first
   await confirm.getByRole("button", { name: "Replace everything" }).click();
-  await expect(page.getByText("Restored 1 expenses and 1 workouts.")).toBeVisible();
+  await expect(page.getByText("Restored 1 expense, 1 workout.")).toBeVisible();
 
   await page.goto("/expenses");
   await expect(page.getByRole("region", { name: "Expenses" })).toContainText("bagel");

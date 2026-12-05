@@ -1,9 +1,13 @@
 import {
   CATEGORIES,
   type Expense,
+  type Habit,
+  type HabitCheck,
+  type JournalEntry,
   type PersonalOSDB,
   type Reminder,
   type Setting,
+  type Task,
   type Workout,
   type WorkoutSet,
 } from "./db";
@@ -25,15 +29,24 @@ export interface Backup {
   settings: Setting[];
   /** Added with the Reminders module; older files simply have none. */
   reminders: Reminder[];
+  /** Added with Habits, Journal and Tasks; older files simply have none. */
+  habits: Habit[];
+  habitChecks: HabitCheck[];
+  journal: JournalEntry[];
+  tasks: Task[];
 }
 
 export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Promise<Backup> {
-  const [expenses, workouts, sets, allSettings, reminders] = await Promise.all([
+  const [expenses, workouts, sets, allSettings, reminders, habits, habitChecks, journal, tasks] = await Promise.all([
     db.expenses.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
     db.settings.toArray(),
     db.reminders.toArray(),
+    db.habits.toArray(),
+    db.habitChecks.toArray(),
+    db.journal.toArray(),
+    db.tasks.toArray(),
   ]);
   // The pairing token is a credential for THIS device, not your data: a backup file
   // that can be shared or lost must never contain it.
@@ -47,6 +60,10 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     sets,
     settings,
     reminders,
+    habits,
+    habitChecks,
+    journal,
+    tasks,
   };
 }
 
@@ -162,6 +179,57 @@ export function parseBackup(text: string): Backup {
     return r as unknown as Reminder;
   });
 
+  const optional = (key: string): unknown[] => (Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []);
+
+  const habits = optional("habits").map((h, i) => {
+    if (!isObject(h) || !isString(h.id) || !isString(h.name) || !isWholeNumber(h.createdAt)) fail("habit", i);
+    return h as unknown as Habit;
+  });
+  const habitIds = new Set(habits.map((h) => h.id));
+  const habitChecks = optional("habitChecks").map((c, i) => {
+    if (
+      !isObject(c) ||
+      !isString(c.id) ||
+      !isString(c.habitId) ||
+      !habitIds.has(c.habitId) || // a check must belong to a habit in this file
+      !isString(c.date) ||
+      !isISODate(c.date) ||
+      c.id !== `${c.habitId}:${c.date}`
+    ) {
+      fail("habit check", i);
+    }
+    return c as unknown as HabitCheck;
+  });
+  const journal = optional("journal").map((j, i) => {
+    if (
+      !isObject(j) ||
+      !isString(j.date) ||
+      !isISODate(j.date) ||
+      !isWholeNumber(j.mood, 1) ||
+      (j.mood as number) > 5 ||
+      typeof j.text !== "string" ||
+      !isWholeNumber(j.updatedAt)
+    ) {
+      fail("journal entry", i);
+    }
+    return j as unknown as JournalEntry;
+  });
+  const tasks = optional("tasks").map((t, i) => {
+    if (
+      !isObject(t) ||
+      !isString(t.id) ||
+      !isString(t.title) ||
+      !(t.dueDate === null || (isString(t.dueDate) && isISODate(t.dueDate))) ||
+      !["normal", "high"].includes(t.priority as string) ||
+      typeof t.done !== "boolean" ||
+      !(t.doneAt === null || isWholeNumber(t.doneAt)) ||
+      !isWholeNumber(t.createdAt)
+    ) {
+      fail("task", i);
+    }
+    return t as unknown as Task;
+  });
+
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -171,12 +239,19 @@ export function parseBackup(text: string): Backup {
     sets,
     settings,
     reminders,
+    habits,
+    habitChecks,
+    journal,
+    tasks,
   };
 }
 
 /** Replace everything with the backup, all or nothing. */
 export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<void> {
-  await db.transaction("rw", db.expenses, db.workouts, db.sets, db.settings, db.reminders, async () => {
+  await db.transaction(
+    "rw",
+    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.habits, db.habitChecks, db.journal, db.tasks],
+    async () => {
     // Settings are replaced EXCEPT this device's own pairing, which a restore must not erase.
     const keep = (await db.settings.toArray()).filter((s) => DEVICE_ONLY_SETTINGS.includes(s.key));
     await Promise.all([
@@ -185,6 +260,10 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
       db.sets.clear(),
       db.settings.clear(),
       db.reminders.clear(),
+      db.habits.clear(),
+      db.habitChecks.clear(),
+      db.journal.clear(),
+      db.tasks.clear(),
     ]);
     await db.settings.bulkAdd(keep);
     await db.reminders.bulkAdd(backup.reminders);
@@ -192,7 +271,12 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
     await db.workouts.bulkAdd(backup.workouts);
     await db.sets.bulkAdd(backup.sets);
     await db.settings.bulkAdd(backup.settings);
-  });
+    await db.habits.bulkAdd(backup.habits);
+    await db.habitChecks.bulkAdd(backup.habitChecks);
+    await db.journal.bulkAdd(backup.journal);
+    await db.tasks.bulkAdd(backup.tasks);
+    },
+  );
 }
 
 export function backupFileName(now: Date = new Date()): string {

@@ -124,3 +124,51 @@ describe("parseBackup refuses anything that isn't a clean backup", () => {
     expect(() => parseBackup(JSON.stringify(backup))).toThrow(/malformed/);
   });
 });
+
+describe("habits, journal and tasks in a backup", () => {
+  async function seed() {
+    await db.habits.add({ id: "h1", name: "Read", createdAt: 1 });
+    await db.habitChecks.add({ id: "h1:2026-12-03", habitId: "h1", date: "2026-12-03" });
+    await db.journal.add({ date: "2026-12-03", mood: 4, text: "fine", updatedAt: 5 });
+    await db.tasks.add({ id: "t1", title: "Milk", dueDate: null, priority: "high", done: false, doneAt: null, createdAt: 2 });
+  }
+
+  it("round-trips all of them", async () => {
+    await seed();
+    const text = JSON.stringify(await exportBackup(db));
+    const other = createDatabase(`test-${Math.random()}`);
+    await restoreBackup(other, parseBackup(text));
+    expect(await other.habits.toArray()).toEqual(await db.habits.toArray());
+    expect(await other.habitChecks.toArray()).toEqual(await db.habitChecks.toArray());
+    expect(await other.journal.toArray()).toEqual(await db.journal.toArray());
+    expect(await other.tasks.toArray()).toEqual(await db.tasks.toArray());
+  });
+
+  it("a restore replaces them rather than merging", async () => {
+    await seed();
+    const empty = createDatabase(`test-${Math.random()}`);
+    const text = JSON.stringify(await exportBackup(empty));
+    await restoreBackup(db, parseBackup(text));
+    expect(await db.habits.count()).toBe(0);
+    expect(await db.tasks.count()).toBe(0);
+    expect(await db.journal.count()).toBe(0);
+  });
+
+  it("accepts an older file that has none of them", async () => {
+    const old = JSON.parse(JSON.stringify(await exportBackup(db)));
+    for (const k of ["habits", "habitChecks", "journal", "tasks"]) delete old[k];
+    expect(parseBackup(JSON.stringify(old)).habits).toEqual([]);
+  });
+
+  it.each([
+    ["a habit check for a habit that isn't in the file", (b: any) => ((b.habitChecks = [{ id: "x:2026-12-03", habitId: "x", date: "2026-12-03" }]), b)],
+    ["a habit check whose id doesn't match", (b: any) => ((b.habits = [{ id: "h", name: "R", createdAt: 1 }]), (b.habitChecks = [{ id: "bad", habitId: "h", date: "2026-12-03" }]), b)],
+    ["a mood of 9", (b: any) => ((b.journal = [{ date: "2026-12-03", mood: 9, text: "", updatedAt: 1 }]), b)],
+    ["a fake journal date", (b: any) => ((b.journal = [{ date: "2026-02-31", mood: 3, text: "", updatedAt: 1 }]), b)],
+    ["a task with a bad priority", (b: any) => ((b.tasks = [{ id: "t", title: "x", dueDate: null, priority: "urgent", done: false, doneAt: null, createdAt: 1 }]), b)],
+    ["a task that is not a task", (b: any) => ((b.tasks = ["nope"]), b)],
+  ])("rejects %s", async (_name, corrupt) => {
+    const backup = corrupt(JSON.parse(JSON.stringify(await exportBackup(db))));
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow(/valid backup/);
+  });
+});

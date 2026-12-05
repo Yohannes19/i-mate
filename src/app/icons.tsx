@@ -59,3 +59,25 @@ export const BellIcon = (p: IconProps) => (
     <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 21h4" />
   </Svg>
 );
+
+/** A ticked circle: habits. */
+export const HabitIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12.5l3 3 5-6" />
+  </Svg>
+);
+
+/** An open notebook: journal. */
+export const BookIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 6c-2-1.3-4.5-1.8-8-1.5v13c3.500-.3 6 .2 8 1.500 2-1.300 4.500-1.800 8-1.500v-13C16.500 4.200 14 4.700 12 6zM12 6v13" />
+  </Svg>
+);
+
+/** A checklist: tasks. */
+export const ListIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7l1.500 1.500L8 6M4 14l1.500 1.500L8 13M11 7h9M11 14h9M11 19h9M4 19h1" />
+  </Svg>
+);

@@ -89,3 +89,14 @@ Deploy the server with `npm run deploy:worker`. First-time secrets: `node script
 (this also creates NEW push keys, so every device must turn notifications on again).
 Server tests: `npx vitest run worker`. Modules reference each other's things with an
 `EntityRef` and `registerLinkResolver` (`src/modules/links.ts`), so they never import each other.
+
+## Habits, Journal and Tasks
+
+All three are local-only (IndexedDB, in backups), like Expenses and Fitness.
+
+- **Habits:** tick today or any of the last 7 days. A streak stays alive until today is over, so
+  it doesn't drop to zero at breakfast. Future days can't be ticked. "Remind me every day" creates
+  a repeating Reminder linked back to the habit.
+- **Journal:** one entry per day (mood 1-5 plus optional notes), a 14-day mood chart and a writing streak.
+- **Tasks:** quick capture, due dates, high priority, Overdue/Today/Upcoming/Someday, Done with
+  "Clear finished tasks" (undoable). "Remind me about this" creates a linked Reminder.

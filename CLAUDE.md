@@ -63,3 +63,5 @@ Separate from the owner's DineOps project.
 - Device token / `deviceId` are device-only settings: excluded from backups and kept across restore.
 - Home is a launcher built from `modules/index.ts`; the tab bar shows only the first 3 modules. A module supplies `Summary` and optional `quickAdd`.
 - Browser tests mock the server with `e2e/fakeServer.ts`; never hit the real Worker from tests. Grant real notification permission for service-worker tests.
+- Habits/Journal/Tasks (db v4): a habit check's id is `${habitId}:${date}` (one row per day); a journal entry's key is its date. Streaks use `useToday()` + pure functions in `habits/stats.ts`. Sheets can nest (Task -> Reminder), so `Sheet` ids come from `useId`.
+- Modules past the third appear only on the Home launcher (tab bar = Home + first 3 + Settings): reorder `modules/index.ts` to change which get a tab.

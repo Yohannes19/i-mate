@@ -67,6 +67,42 @@ export interface Reminder {
   createdAt: number;
 }
 
+export interface Habit {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** One day a habit was done. The id is `${habitId}:${date}`, so marking the same day
+ * twice can only ever produce one row. */
+export interface HabitCheck {
+  id: string;
+  habitId: string;
+  date: ISODate;
+}
+
+export type Mood = 1 | 2 | 3 | 4 | 5;
+
+/** One journal entry per day; the date is the key. */
+export interface JournalEntry {
+  date: ISODate;
+  mood: Mood;
+  text: string;
+  updatedAt: number;
+}
+
+export type TaskPriority = "normal" | "high";
+
+export interface Task {
+  id: string;
+  title: string;
+  dueDate: ISODate | null;
+  priority: TaskPriority;
+  done: boolean;
+  doneAt: number | null;
+  createdAt: number;
+}
+
 /** A change waiting to reach the server. Kept on the device so it survives being
  * offline or closing the app, and is retried until the server accepts it. */
 export interface OutboxItem {
@@ -90,6 +126,10 @@ export type PersonalOSDB = Dexie & {
   sets: EntityTable<WorkoutSet, "id">;
   settings: EntityTable<Setting, "key">;
   reminders: EntityTable<Reminder, "id">;
+  habits: EntityTable<Habit, "id">;
+  habitChecks: EntityTable<HabitCheck, "id">;
+  journal: EntityTable<JournalEntry, "date">;
+  tasks: EntityTable<Task, "id">;
   outbox: EntityTable<OutboxItem, "id">;
 };
 
@@ -106,6 +146,13 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
   db.version(2).stores({ settings: "key" });
   // Version 3: reminders, and the queue of changes to send to the server.
   db.version(3).stores({ reminders: "id, dueAt", outbox: "++id, entityId" });
+  // Version 4: habits, journal and tasks. (Booleans can't be indexed, so `done` isn't.)
+  db.version(4).stores({
+    habits: "id",
+    habitChecks: "id, habitId, date",
+    journal: "date",
+    tasks: "id, dueDate",
+  });
   return db;
 }
 
