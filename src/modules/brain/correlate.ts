@@ -43,21 +43,10 @@ export function describeMoodLink(activity: string, c: MoodComparison | null): st
   );
 }
 
-/** Look across habits, workouts, focus and the journal. */
+/** Look across the workouts and the journal: is mood different on days you train? */
 export async function computePatterns(today: ISODate, d: PersonalOSDB = defaultDb): Promise<string[]> {
-  const [entries, checks, workouts, sessions] = await Promise.all([
-    d.journal.toArray(),
-    d.habitChecks.toArray(),
-    d.workouts.toArray(),
-    d.focusSessions.toArray(),
-  ]);
-  const minutesByDay = new Map<ISODate, number>();
-  for (const s of sessions) minutesByDay.set(s.date, (minutesByDay.get(s.date) ?? 0) + s.minutes);
-
-  const candidates: [string, Set<ISODate>][] = [
-    ["tick off a habit", new Set(checks.map((c) => c.date))],
-    ["work out", new Set(workouts.map((w) => w.date))],
-    ["do 25 minutes or more of focused work", new Set([...minutesByDay].filter(([, m]) => m >= 25).map(([date]) => date))],
-  ];
-  return candidates.flatMap(([activity, days]) => describeMoodLink(activity, compareMood(entries, days, today)) ?? []);
+  const [entries, workouts] = await Promise.all([d.journal.toArray(), d.workouts.toArray()]);
+  const trainingDays = new Set<ISODate>(workouts.map((w) => w.date));
+  const found = describeMoodLink("work out", compareMood(entries, trainingDays, today));
+  return found ? [found] : [];
 }

@@ -57,14 +57,6 @@ describe("computePatterns across the real tables", () => {
     await db.journal.add(e("2026-11-01", 5));
     expect(await computePatterns(TODAY, db)).toEqual([]);
   });
-  it("counts focus days only from 25 minutes up", async () => {
-    await db.journal.bulkAdd([...days(1, 4).map((d) => e(d, 5)), ...days(10, 4).map((d) => e(d, 2))]);
-    await db.focusSessions.bulkAdd(days(1, 4).map((date, i) => ({ id: `f${i}`, date, minutes: 25, label: "", taskId: null, endedAt: 1 })));
-    expect((await computePatterns(TODAY, db))[0]).toContain("focused work");
-    await db.focusSessions.clear();
-    await db.focusSessions.bulkAdd(days(1, 4).map((date, i) => ({ id: `g${i}`, date, minutes: 24, label: "", taskId: null, endedAt: 1 })));
-    expect(await computePatterns(TODAY, db)).toEqual([]);
-  });
 });
 
 const digests: Digest[] = [

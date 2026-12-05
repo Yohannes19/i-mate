@@ -68,3 +68,8 @@ export function formatDay(iso: ISODate, today: ISODate = todayISO()): string {
     month: "short",
   }).format(parse(iso));
 }
+
+/** The last `count` days, oldest first, ending today. */
+export function lastDays(today: ISODate, count: number): ISODate[] {
+  return Array.from({ length: count }, (_, i) => addDays(today, i - (count - 1)));
+}

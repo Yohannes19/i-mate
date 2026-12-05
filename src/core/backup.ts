@@ -1,16 +1,10 @@
 import {
   CATEGORIES,
   type Expense,
-  type Habit,
-  type HabitCheck,
-  type FocusSession,
   type JournalEntry,
-  type Note,
   type PersonalOSDB,
   type Reminder,
   type Setting,
-  type Task,
-  type WeightEntry,
   type Workout,
   type WorkoutSet,
 } from "./db";
@@ -32,31 +26,18 @@ export interface Backup {
   settings: Setting[];
   /** Added with the Reminders module; older files simply have none. */
   reminders: Reminder[];
-  /** Added with Habits, Journal and Tasks; older files simply have none. */
-  habits: Habit[];
-  habitChecks: HabitCheck[];
+  /** Added with the Journal; older files simply have none. */
   journal: JournalEntry[];
-  tasks: Task[];
-  /** Added with Notes, Focus and Body. */
-  notes: Note[];
-  focusSessions: FocusSession[];
-  weights: WeightEntry[];
 }
 
 export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Promise<Backup> {
-  const [expenses, workouts, sets, allSettings, reminders, habits, habitChecks, journal, tasks, notes, focusSessions, weights] = await Promise.all([
+  const [expenses, workouts, sets, allSettings, reminders, journal] = await Promise.all([
     db.expenses.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
     db.settings.toArray(),
     db.reminders.toArray(),
-    db.habits.toArray(),
-    db.habitChecks.toArray(),
     db.journal.toArray(),
-    db.tasks.toArray(),
-    db.notes.toArray(),
-    db.focusSessions.toArray(),
-    db.weights.toArray(),
   ]);
   // The pairing token is a credential for THIS device, not your data: a backup file
   // that can be shared or lost must never contain it.
@@ -70,13 +51,7 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
     sets,
     settings,
     reminders,
-    habits,
-    habitChecks,
     journal,
-    tasks,
-    notes,
-    focusSessions,
-    weights,
   };
 }
 
@@ -194,25 +169,6 @@ export function parseBackup(text: string): Backup {
 
   const optional = (key: string): unknown[] => (Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []);
 
-  const habits = optional("habits").map((h, i) => {
-    if (!isObject(h) || !isString(h.id) || !isString(h.name) || !isWholeNumber(h.createdAt)) fail("habit", i);
-    return h as unknown as Habit;
-  });
-  const habitIds = new Set(habits.map((h) => h.id));
-  const habitChecks = optional("habitChecks").map((c, i) => {
-    if (
-      !isObject(c) ||
-      !isString(c.id) ||
-      !isString(c.habitId) ||
-      !habitIds.has(c.habitId) || // a check must belong to a habit in this file
-      !isString(c.date) ||
-      !isISODate(c.date) ||
-      c.id !== `${c.habitId}:${c.date}`
-    ) {
-      fail("habit check", i);
-    }
-    return c as unknown as HabitCheck;
-  });
   const journal = optional("journal").map((j, i) => {
     if (
       !isObject(j) ||
@@ -227,64 +183,6 @@ export function parseBackup(text: string): Backup {
     }
     return j as unknown as JournalEntry;
   });
-  const tasks = optional("tasks").map((t, i) => {
-    if (
-      !isObject(t) ||
-      !isString(t.id) ||
-      !isString(t.title) ||
-      !(t.dueDate === null || (isString(t.dueDate) && isISODate(t.dueDate))) ||
-      !["normal", "high"].includes(t.priority as string) ||
-      typeof t.done !== "boolean" ||
-      !(t.doneAt === null || isWholeNumber(t.doneAt)) ||
-      !isWholeNumber(t.createdAt)
-    ) {
-      fail("task", i);
-    }
-    return t as unknown as Task;
-  });
-
-  const notes = optional("notes").map((n, i) => {
-    if (
-      !isObject(n) ||
-      !isString(n.id) ||
-      typeof n.title !== "string" ||
-      typeof n.body !== "string" ||
-      typeof n.pinned !== "boolean" ||
-      !isWholeNumber(n.createdAt) ||
-      !isWholeNumber(n.updatedAt)
-    ) {
-      fail("note", i);
-    }
-    return n as unknown as Note;
-  });
-  const focusSessions = optional("focusSessions").map((f, i) => {
-    if (
-      !isObject(f) ||
-      !isString(f.id) ||
-      !isString(f.date) ||
-      !isISODate(f.date) ||
-      !isWholeNumber(f.minutes, 1) ||
-      typeof f.label !== "string" ||
-      !(f.taskId === null || isString(f.taskId)) ||
-      !isWholeNumber(f.endedAt)
-    ) {
-      fail("focus session", i);
-    }
-    return f as unknown as FocusSession;
-  });
-  const weights = optional("weights").map((w, i) => {
-    if (
-      !isObject(w) ||
-      !isString(w.date) ||
-      !isISODate(w.date) ||
-      !isWholeNumber(w.grams, 1) ||
-      !isWholeNumber(w.updatedAt)
-    ) {
-      fail("weight", i);
-    }
-    return w as unknown as WeightEntry;
-  });
-
   return {
     app: "personalos",
     version: BACKUP_VERSION,
@@ -294,13 +192,7 @@ export function parseBackup(text: string): Backup {
     sets,
     settings,
     reminders,
-    habits,
-    habitChecks,
     journal,
-    tasks,
-    notes,
-    focusSessions,
-    weights,
   };
 }
 
@@ -308,7 +200,7 @@ export function parseBackup(text: string): Backup {
 export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<void> {
   await db.transaction(
     "rw",
-    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.habits, db.habitChecks, db.journal, db.tasks, db.notes, db.focusSessions, db.focusActive, db.weights],
+    [db.expenses, db.workouts, db.sets, db.settings, db.reminders, db.journal],
     async () => {
     // Settings are replaced EXCEPT this device's own pairing, which a restore must not erase.
     const keep = (await db.settings.toArray()).filter((s) => DEVICE_ONLY_SETTINGS.includes(s.key));
@@ -318,14 +210,7 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
       db.sets.clear(),
       db.settings.clear(),
       db.reminders.clear(),
-      db.habits.clear(),
-      db.habitChecks.clear(),
       db.journal.clear(),
-      db.tasks.clear(),
-      db.notes.clear(),
-      db.focusSessions.clear(),
-      db.focusActive.clear(), // a running timer's reminder is gone after a restore, so the timer goes too
-      db.weights.clear(),
     ]);
     await db.settings.bulkAdd(keep);
     await db.reminders.bulkAdd(backup.reminders);
@@ -333,13 +218,7 @@ export async function restoreBackup(db: PersonalOSDB, backup: Backup): Promise<v
     await db.workouts.bulkAdd(backup.workouts);
     await db.sets.bulkAdd(backup.sets);
     await db.settings.bulkAdd(backup.settings);
-    await db.habits.bulkAdd(backup.habits);
-    await db.habitChecks.bulkAdd(backup.habitChecks);
     await db.journal.bulkAdd(backup.journal);
-    await db.tasks.bulkAdd(backup.tasks);
-    await db.notes.bulkAdd(backup.notes);
-    await db.focusSessions.bulkAdd(backup.focusSessions);
-    await db.weights.bulkAdd(backup.weights);
     },
   );
 }

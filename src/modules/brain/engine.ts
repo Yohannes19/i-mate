@@ -11,7 +11,7 @@ const PATTERNS = /\b(pattern|patterns|connect|connected|correlat\w*|affect|affec
 export const SUGGESTIONS = [
   "Give me an overview of today",
   "How much have I spent this month?",
-  "How are my habits going?",
+  "How is my mood this week?",
   "Do any patterns connect my modules?",
 ] as const;
 
@@ -36,12 +36,12 @@ export function localAnswer(question: string, digests: readonly Digest[], patter
     parts.push(
       patterns.length > 0
         ? `Patterns across your modules\n${patterns.map((p) => `• ${p}`).join("\n")}`
-        : "Patterns across your modules\n• Nothing clear yet. This needs a few weeks of journal entries alongside habits, workouts or focus sessions.",
+        : "Patterns across your modules\n• Nothing clear yet. This needs a few weeks of journal entries alongside your workouts.",
     );
   }
 
   if (parts.length === 0) {
-    return "I can answer questions about your expenses, workouts, reminders, habits, mood, tasks, notes, focus time and weight, or give you an overview. Try one of the suggestions below.";
+    return "I can answer questions about your expenses, workouts, reminders and mood, or give you an overview. Try one of the suggestions below.";
   }
   return parts.join("\n\n");
 }

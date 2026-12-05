@@ -1,5 +1,4 @@
 import { NavLink, Outlet } from "react-router";
-import { FocusWatcher } from "./FocusWatcher";
 import { ToastProvider } from "./Toast";
 import { useOnline } from "@/core/device";
 import { modules } from "@/modules";
@@ -18,7 +17,6 @@ export function Shell() {
 
   return (
     <ToastProvider>
-    <FocusWatcher />
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         href="#main"

@@ -3,7 +3,7 @@ import type { ISODate } from "@/core/dates";
 /** How the AI brain learns what is in each module, without importing any of them.
  *
  * A module registers a small function that describes itself in plain sentences
- * ("3 of 5 habits done today"). The Brain asks every registered module and gets a
+ * ("Spent €120 this month"). The Brain asks every registered module and gets a
  * digest. Modules know nothing about the Brain, and the Brain knows nothing about
  * how a module stores its data: the only thing they share is this shape. */
 

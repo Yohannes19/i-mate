@@ -36,7 +36,7 @@ export function BrainPage() {
   const paired = useLiveQuery(async () => (await getToken()) !== null, []);
   // Re-read the modules when any table changes, so "what I can see" is never stale.
   const version = useLiveQuery(
-    async () => (await Promise.all([db.expenses.count(), db.workouts.count(), db.habitChecks.count(), db.journal.count(), db.tasks.count(), db.notes.count(), db.focusSessions.count(), db.weights.count(), db.reminders.count()])).join(","),
+    async () => (await Promise.all([db.expenses.count(), db.workouts.count(), db.journal.count(), db.reminders.count()])).join(","),
     [],
   );
   useEffect(() => {
@@ -174,7 +174,7 @@ export function BrainPage() {
 
       <details className="mt-6 rounded-xl border border-rule bg-surface px-4">
         <summary className="flex min-h-14 cursor-pointer items-center text-base font-medium">What the Brain can see</summary>
-        <p className="text-base text-ink-soft">This summary is all it knows. Notes are counted but never read, and journal text is never included.</p>
+        <p className="text-base text-ink-soft">This summary is all it knows. Journal text and expense notes are never included.</p>
         <pre className="mb-4 mt-3 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-canvas p-3 text-sm">{context}</pre>
       </details>
     </>

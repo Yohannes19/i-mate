@@ -63,9 +63,6 @@ Separate from the owner's DineOps project.
 - Device token / `deviceId` are device-only settings: excluded from backups and kept across restore.
 - Home is a launcher built from `modules/index.ts`; the tab bar shows only the first 3 modules. A module supplies `Summary` and optional `quickAdd`.
 - Browser tests mock the server with `e2e/fakeServer.ts`; never hit the real Worker from tests. Grant real notification permission for service-worker tests.
-- Habits/Journal/Tasks (db v4): a habit check's id is `${habitId}:${date}` (one row per day); a journal entry's key is its date. Streaks use `useToday()` + pure functions in `habits/stats.ts`. Sheets can nest (Task -> Reminder), so `Sheet` ids come from `useId`.
-- Modules past the third appear only on the Home launcher (tab bar = Home + first 3 + Settings): reorder `modules/index.ts` to change which get a tab.
-- db v5: notes, focusSessions, focusActive (the one running timer, NOT backed up; a restore clears it), weights (key = date). Worker migration 0002 = `ai_usage` (daily AI quota).
-- A module that wants the Brain to know about it calls `registerInsight` (plain-sentence facts, no free text). Cloud AI is opt-in per person, shows exactly what is sent, and the Worker holds the key.
-- `FocusWatcher` (in Shell) records finished focus sessions app-wide; the Focus screen also checks while open. Both call the idempotent `finishIfDue`.
-- e2e `seed()` writes IndexedDB directly: it waits for the finished schema (Dexie stores version n as n*10).
+- Modules now: Brain, Expenses, Fitness, Reminders, Journal. db v6 DROPS the tables of removed modules (never edit old `db.version` blocks; add a new one). A journal entry's key is its date.
+- A module the Brain should know about calls `registerInsight` (plain-sentence facts, no free text). Cloud AI is opt-in, shows exactly what is sent, and the Worker holds the key. Worker migration 0002 = `ai_usage` (daily AI quota).
+- Home = Brain circle (`hero` art on the module) + grid of tiles (`grid-cols-2`, never one column) with only icon + name. Layout is tested at 320/390/768/1280 px.

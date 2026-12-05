@@ -1,6 +1,5 @@
-import { addDays, type ISODate } from "@/core/dates";
+import { addDays, lastDays, type ISODate } from "@/core/dates";
 import type { JournalEntry } from "@/core/db";
-import { lastDays } from "../habits/stats";
 
 /** For each of the last `count` days (oldest first): that day's mood, or null. */
 export function moodSeries(entries: readonly JournalEntry[], today: ISODate, count: number) {

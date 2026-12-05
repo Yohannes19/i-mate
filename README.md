@@ -90,34 +90,24 @@ Deploy the server with `npm run deploy:worker`. First-time secrets: `node script
 Server tests: `npx vitest run worker`. Modules reference each other's things with an
 `EntityRef` and `registerLinkResolver` (`src/modules/links.ts`), so they never import each other.
 
-## Habits, Journal and Tasks
+## Modules
 
-All three are local-only (IndexedDB, in backups), like Expenses and Fitness.
+Home shows the Brain as a big circle and the other modules as a grid of icon + name tiles (no figures:
+a module shows its own data once opened). Current modules: **Brain**, **Expenses**, **Fitness**,
+**Reminders**, **Journal** (one entry a day: mood 1-5 + optional notes, 14-day mood chart, writing streak).
+Habits, Tasks, Notes, Focus and Body were built and then removed; a database migration (v6) drops their
+tables, and old backup files that contain them still restore (the extra data is ignored).
 
-- **Habits:** tick today or any of the last 7 days. A streak stays alive until today is over, so
-  it doesn't drop to zero at breakfast. Future days can't be ticked. "Remind me every day" creates
-  a repeating Reminder linked back to the habit.
-- **Journal:** one entry per day (mood 1-5 plus optional notes), a 14-day mood chart and a writing streak.
-- **Tasks:** quick capture, due dates, high priority, Overdue/Today/Upcoming/Someday, Done with
-  "Clear finished tasks" (undoable). "Remind me about this" creates a linked Reminder.
+## The Brain
 
-## Notes, Focus, Body and the Brain
-
-- **Notes:** title + text, pin, search. **Focus:** a timer (15/25/50 or custom); starting one sets a
-  Reminder for the moment it ends, so the phone buzzes even when locked. The session survives a
-  reload. **Body:** one weight per day with a 30-day trend.
-- **Home** shows only the module tiles. The tab bar holds the three modules marked `tab: true`.
-- **The Brain** answers across all modules. Each module registers an `Insight` (`src/modules/insights.ts`),
-  a few plain sentences about itself; the Brain never touches another module's tables for answers.
-  `brain/correlate.ts` is the part that connects modules (mood on days you work out, tick a habit or focus).
-  - *Default (no AI model):* keyword rules on the phone. Nothing leaves the device. It is the baseline
-    that Claude's answers can be compared with.
-  - *Optional cloud mode:* the "Ask Claude" switch sends the question plus the visible summary
-    ("What the Brain can see") to the Worker, which asks Claude. Notes are only counted; journal text
-    and note text are never in the summary. Off by default.
-  - Server side (`worker/src/ai.ts`): the key is a Worker secret (never on the phone), a per-device
-    daily limit (`AI_DAILY_LIMIT`, default 30) caps cost, failures refund the question, and logs hold only
-    token counts. Turn it on with
-    `npx wrangler secret put ANTHROPIC_API_KEY --config worker/wrangler.toml`; change the model with `AI_MODEL`.
-  - After pulling: apply new database migrations with
-    `npx wrangler d1 migrations apply personalos-db --remote --config worker/wrangler.toml`.
+- Each module registers an `Insight` (`src/modules/insights.ts`): a few plain sentences about itself.
+  The Brain never reads another module's tables for answers. `brain/correlate.ts` connects modules
+  (is mood different on days you work out?).
+- *Default (no AI model):* keyword rules on the phone. Nothing leaves the device.
+- *Optional cloud mode:* the "Ask Claude" switch sends the question plus the visible summary
+  ("What the Brain can see") to the Worker, which asks Claude. Journal text and expense notes are never in
+  the summary. Off by default.
+- Server (`worker/src/ai.ts`): the key is a Worker secret, a per-device daily limit (`AI_DAILY_LIMIT`,
+  default 30) caps cost, failures refund the question, logs hold only token counts. Turn it on with
+  `npx wrangler secret put ANTHROPIC_API_KEY --config worker/wrangler.toml`; change the model with `AI_MODEL`.
+- After pulling: `npx wrangler d1 migrations apply personalos-db --remote --config worker/wrangler.toml`.
