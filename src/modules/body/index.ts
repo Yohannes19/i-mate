@@ -8,7 +8,6 @@ import type { AppModule } from "../types";
 import { BodyPage } from "./BodyPage";
 import { listWeights } from "./repo";
 import { changeOver, formatChange } from "./stats";
-import { BodySummary } from "./Summary";
 
 registerLinkResolver("body", async (date) => {
   const entry = await db.weights.get(date);
@@ -36,5 +35,4 @@ export const body: AppModule = {
   path: "/body",
   Icon: ScaleIcon,
   Page: BodyPage,
-  Summary: BodySummary,
 };

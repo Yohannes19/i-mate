@@ -2,8 +2,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlusIcon } from "@/app/icons";
-import { formatDay } from "@/core/dates";
+import { addDays, formatDay } from "@/core/dates";
 import { db } from "@/core/db";
+import { useToday } from "@/core/useToday";
 import { formatEstimateKg } from "@/core/weight";
 import { ProgressChart } from "./ProgressChart";
 import { exerciseNames, listWorkouts } from "./repo";
@@ -22,6 +23,8 @@ export function FitnessPage() {
   const allSets = useLiveQuery(() => db.sets.toArray(), []);
   const names = useLiveQuery(() => exerciseNames(), []);
   const [chosen, setChosen] = useState<string | null>(null);
+  const today = useToday();
+  const thisWeek = workouts ? workouts.filter((w) => w.date >= addDays(today, -6)).length : 0;
 
   const exercise = chosen ?? names?.[0] ?? null;
   const points = exercise && workouts && allSets ? progressFor(exercise, workouts, allSets) : [];
@@ -31,6 +34,11 @@ export function FitnessPage() {
   return (
     <>
       <h1 className="scoreboard text-5xl">Fitness</h1>
+      {workouts && workouts.length > 0 && (
+        <p className="num mt-2 text-lg text-ink-soft">
+          {thisWeek} {thisWeek === 1 ? "workout" : "workouts"} in the last 7 days
+        </p>
+      )}
 
       <button
         type="button"

@@ -2,7 +2,6 @@ import { ListIcon } from "@/app/icons";
 import { db } from "@/core/db";
 import { registerLinkResolver } from "../links";
 import type { AppModule } from "../types";
-import { TasksSummary } from "./Summary";
 import { TasksPage } from "./TasksPage";
 import { registerInsight } from "../insights";
 import { groupTasks, listTasks } from "./repo";
@@ -31,5 +30,4 @@ export const tasks: AppModule = {
   path: "/tasks",
   Icon: ListIcon,
   Page: TasksPage,
-  Summary: TasksSummary,
 };

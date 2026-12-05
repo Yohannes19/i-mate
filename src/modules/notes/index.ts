@@ -5,7 +5,6 @@ import { registerLinkResolver } from "../links";
 import type { AppModule } from "../types";
 import { NotesPage } from "./NotesPage";
 import { listNotes, noteTitle } from "./repo";
-import { NotesSummary } from "./Summary";
 
 registerLinkResolver("notes", async (id) => {
   const note = await db.notes.get(id);
@@ -31,5 +30,4 @@ export const notes: AppModule = {
   path: "/notes",
   Icon: NoteIcon,
   Page: NotesPage,
-  Summary: NotesSummary,
 };

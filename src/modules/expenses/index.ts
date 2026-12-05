@@ -5,7 +5,6 @@ import { registerLinkResolver } from "../links";
 import type { AppModule } from "../types";
 import { ExpensesPage } from "./ExpensesPage";
 import { CATEGORY_LABEL } from "./labels";
-import { ExpensesSummary } from "./Summary";
 import { monthKey } from "@/core/dates";
 import { registerInsight } from "../insights";
 import { expensesInMonth, getBudget } from "./repo";
@@ -45,6 +44,5 @@ export const expenses: AppModule = {
   path: "/expenses",
   Icon: ReceiptIcon,
   Page: ExpensesPage,
-  Summary: ExpensesSummary,
   tab: true,
 };

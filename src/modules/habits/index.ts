@@ -3,7 +3,6 @@ import { db } from "@/core/db";
 import { registerLinkResolver } from "../links";
 import type { AppModule } from "../types";
 import { HabitsPage } from "./HabitsPage";
-import { HabitsSummary } from "./Summary";
 import { registerInsight } from "../insights";
 import { listHabits } from "./repo";
 import { bestStreak, currentStreak, doneInLast } from "./stats";
@@ -34,5 +33,4 @@ export const habits: AppModule = {
   path: "/habits",
   Icon: HabitIcon,
   Page: HabitsPage,
-  Summary: HabitsSummary,
 };

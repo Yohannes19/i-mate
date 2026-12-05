@@ -2,7 +2,6 @@ import { BellIcon } from "@/app/icons";
 import { db } from "@/core/db";
 import type { AppModule } from "../types";
 import { RemindersPage } from "./RemindersPage";
-import { RemindersSummary } from "./Summary";
 import { registerLinkResolver } from "../links";
 import { deviceTimeZone, formatWhen } from "./times";
 import { registerInsight } from "../insights";
@@ -34,6 +33,5 @@ export const reminders: AppModule = {
   path: "/reminders",
   Icon: BellIcon,
   Page: RemindersPage,
-  Summary: RemindersSummary,
   tab: true,
 };

@@ -4,7 +4,6 @@ import type { AppModule } from "../types";
 import { FocusPage } from "./FocusPage";
 import { getActive, listSessions } from "./repo";
 import { formatMinutes, minutesInLast, minutesOn } from "./stats";
-import { FocusSummary } from "./Summary";
 
 registerInsight({
   id: "focus",
@@ -26,5 +25,4 @@ export const focus: AppModule = {
   path: "/focus",
   Icon: TimerIcon,
   Page: FocusPage,
-  Summary: FocusSummary,
 };

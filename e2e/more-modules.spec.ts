@@ -39,6 +39,27 @@ test.describe("home", () => {
     await expect(main.getByRole("link")).toHaveCount(10); // every link is a module tile
   });
 
+  test("the tiles show only the module's name: no figures, even when there is data", async ({ page }) => {
+    // Put data in several modules, then check that Home reveals none of it.
+    await page.goto("/expenses");
+    await addExpense(page, { amount: "20", category: "Food", note: "lunch" });
+    await page.goto("/body");
+    await page.getByLabel(/Today.s weight/).fill("78.1");
+    await page.getByRole("button", { name: "Save weight" }).click();
+    await page.goto("/tasks");
+    await page.getByLabel("New task").fill("Secret errand");
+    await page.getByRole("button", { name: "Add task" }).click();
+
+    await page.goto("/");
+    const names = ["Brain", "Expenses", "Fitness", "Reminders", "Habits", "Journal", "Tasks", "Notes", "Focus", "Body"];
+    const tiles = page.getByRole("list", { name: "Modules" }).getByRole("link");
+    await expect(tiles).toHaveText(names); // exactly the names, in order, and nothing more
+    const text = (await page.getByRole("main").innerText()).toLowerCase();
+    for (const leaked of ["20.00", "78.1", "secret errand", "lunch", "streak", "overdue", "open", "today"]) {
+      expect(text, `Home leaked "${leaked}"`).not.toContain(leaked);
+    }
+  });
+
   test("each tile opens its module", async ({ page }) => {
     for (const name of ["Brain", "Notes", "Focus", "Body"]) {
       await page.goto("/");
@@ -176,9 +197,6 @@ test.describe("body", () => {
     await page.getByRole("button", { name: "Save weight" }).click();
     await expect(page.getByRole("region", { name: "Latest" })).toContainText("78.1");
     await expect(page.getByRole("region", { name: "History" }).getByRole("listitem")).toHaveCount(1); // replaced, not added
-
-    await page.goto("/");
-    await expect(page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Body/ })).toContainText("78.1");
   });
 
   test("nonsense and out-of-range weights are refused plainly", async ({ page }) => {

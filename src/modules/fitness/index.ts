@@ -4,7 +4,6 @@ import { db } from "@/core/db";
 import { registerLinkResolver } from "../links";
 import type { AppModule } from "../types";
 import { FitnessPage } from "./FitnessPage";
-import { FitnessSummary } from "./Summary";
 import { WorkoutPage } from "./WorkoutPage";
 import { addDays } from "@/core/dates";
 import { registerInsight } from "../insights";
@@ -36,7 +35,6 @@ export const fitness: AppModule = {
   path: "/fitness",
   Icon: DumbbellIcon,
   Page: FitnessPage,
-  Summary: FitnessSummary,
   tab: true,
   routes: [{ path: "/fitness/workout/:id", Element: WorkoutPage }],
 };

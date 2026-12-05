@@ -140,11 +140,9 @@ test("the home-screen shortcut opens the start form, and a missing workout is ha
   await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
 });
 
-test("the home screen shows training at a glance", async ({ page }) => {
+test("the fitness screen shows how many workouts this week", async ({ page }) => {
   await startWorkout(page, "Push");
   await logSet(page, "Bench press", "60", "8");
-  await page.goto("/");
-  const tile = page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Fitness/ });
-  await expect(tile).toContainText("1 workout");
-  await expect(tile).toContainText("Last: Push");
+  await page.goto("/fitness");
+  await expect(page.getByText("1 workout in the last 7 days")).toBeVisible();
 });

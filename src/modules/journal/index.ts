@@ -5,7 +5,6 @@ import { registerLinkResolver } from "../links";
 import type { AppModule } from "../types";
 import { JournalPage } from "./JournalPage";
 import { moodWord } from "./repo";
-import { JournalSummary } from "./Summary";
 import { registerInsight } from "../insights";
 import { listEntries } from "./repo";
 import { averageMood, writingStreak } from "./stats";
@@ -39,5 +38,4 @@ export const journal: AppModule = {
   path: "/journal",
   Icon: BookIcon,
   Page: JournalPage,
-  Summary: JournalSummary,
 };

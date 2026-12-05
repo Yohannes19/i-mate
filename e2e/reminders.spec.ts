@@ -291,12 +291,6 @@ test("the Home screen is a launcher: a tile per module, each opening that module
   await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
 });
 
-test("the Reminders tile shows what is coming, and what was missed", async ({ page }) => {
-  await page.goto("/reminders");
-  await addReminder(page, "Book flights", "Tomorrow morning");
-  await page.goto("/");
-  await expect(page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Reminders/ })).toContainText("Next: Book flights");
-});
 
 for (const scheme of ["light", "dark"] as const) {
   test(`reminder screens and sheets pass axe, ${scheme} mode`, async ({ page }) => {

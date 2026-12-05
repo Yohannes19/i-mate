@@ -99,9 +99,6 @@ test.describe("journal", () => {
     await today.getByRole("radio", { name: "Great" }).check({ force: true });
     await today.getByRole("button", { name: "Update entry" }).click();
     await expect(page.getByRole("region", { name: "Mood, last 14 days" })).toContainText("Great");
-
-    await page.goto("/");
-    await expect(page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Journal/ })).toContainText("Today: Great");
   });
 
   test("the mood chart is readable without seeing it", async ({ page }) => {
@@ -173,13 +170,6 @@ test.describe("tasks", () => {
     await page.goto("/reminders");
     await page.getByRole("link", { name: "About: Renew passport" }).click();
     await expect(page).toHaveURL(/\/tasks$/);
-  });
-
-  test("the home tile counts what is open", async ({ page }) => {
-    await addTask(page, "One");
-    await addTask(page, "Two");
-    await page.goto("/");
-    await expect(page.getByRole("list", { name: "Modules" }).getByRole("link", { name: /Tasks/ })).toContainText("2 open");
   });
 
   test("the home shortcut puts the cursor in the add field", async ({ page }) => {
