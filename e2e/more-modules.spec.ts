@@ -47,9 +47,9 @@ test.describe("home", () => {
   test("shows the modules and nothing else", async ({ page }) => {
     await page.goto("/");
     const main = page.getByRole("main");
-    await expect(main.getByRole("list", { name: "Modules" }).getByRole("link")).toHaveCount(10);
+    await expect(main.getByRole("list", { name: "Modules" }).getByRole("link")).toHaveCount(9);
     await expect(main.getByRole("button")).toHaveCount(0);
-    await expect(main.getByRole("link")).toHaveCount(10); // every link is a module tile
+    await expect(main.getByRole("link")).toHaveCount(10); // nine tiles + the Brain circle, and no other links
   });
 
   test("the tiles show only the module's name: no figures, even when there is data", async ({ page }) => {
@@ -64,7 +64,7 @@ test.describe("home", () => {
     await page.getByRole("button", { name: "Add task" }).click();
 
     await page.goto("/");
-    const names = ["Brain", "Expenses", "Fitness", "Reminders", "Habits", "Journal", "Tasks", "Notes", "Focus", "Body"];
+    const names = ["Expenses", "Fitness", "Reminders", "Habits", "Journal", "Tasks", "Notes", "Focus", "Body"];
     const tiles = page.getByRole("list", { name: "Modules" }).getByRole("link");
     await expect(tiles).toHaveText(names); // exactly the names, in order, and nothing more
     const text = (await page.getByRole("main").innerText()).toLowerCase();
@@ -76,9 +76,42 @@ test.describe("home", () => {
   test("each tile opens its module", async ({ page }) => {
     for (const name of ["Brain", "Notes", "Focus", "Body"]) {
       await page.goto("/");
-      await page.getByRole("list", { name: "Modules" }).getByRole("link", { name: new RegExp(name) }).click();
+      await page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}$`) }).click();
       await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     }
+  });
+});
+
+test.describe("home layout", () => {
+  // A grid at EVERY size: never one tile per row (that would be a list).
+  for (const [label, width, minColumns] of [["a 320 px phone", 320, 2], ["a 390 px phone", 390, 2], ["a tablet", 768, 3], ["a desktop", 1280, 3]] as const) {
+    test(`is a grid of at least ${minColumns} columns on ${label}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      const boxes = await page.getByRole("list", { name: "Modules" }).getByRole("link").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      const firstRowTop = boxes[0].top;
+      const columns = boxes.filter((b) => Math.abs(b.top - firstRowTop) < 2).length;
+      expect(columns).toBeGreaterThanOrEqual(minColumns);
+      for (const b of boxes) {
+        expect(b.right, "a tile runs off the screen").toBeLessThanOrEqual(width);
+        expect(b.left).toBeGreaterThanOrEqual(0);
+      }
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    });
+  }
+
+  test("the Brain is a circle above the grid", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const brain = page.getByRole("main").getByRole("link", { name: "Brain" });
+    const circle = await brain.locator("span").first().boundingBox();
+    expect(circle!.width).toBeGreaterThan(150);
+    expect(Math.abs(circle!.width - circle!.height)).toBeLessThan(1); // as wide as it is tall
+    const radius = await brain.locator("span").first().evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
+    expect(parseFloat(radius)).toBeGreaterThanOrEqual(circle!.width / 2); // fully round
+    const firstTile = await page.getByRole("list", { name: "Modules" }).getByRole("link").first().boundingBox();
+    expect(firstTile!.y).toBeGreaterThan(circle!.y + circle!.height); // the grid is below it
   });
 });
 

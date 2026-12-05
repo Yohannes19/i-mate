@@ -17,6 +17,9 @@ export interface AppModule {
   /** URL path, e.g. "/expenses". */
   path: string;
   Icon: ComponentType<IconProps>;
+  /** Big artwork. A module with this is shown on Home as a large circle above the grid
+   * (used by the Brain); every other module is a tile in the grid. */
+  hero?: ComponentType<IconProps>;
   /** The full screen. */
   Page: ComponentType;
   /** Shown in the bottom tab bar (keep to three: it has room for few). Every module is

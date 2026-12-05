@@ -29,7 +29,10 @@ export function BrainPage() {
   const [patterns, setPatterns] = useState<string[]>([]);
   const nextId = useRef(1);
 
-  const cloudOn = useLiveQuery(() => isCloudOn(), []);
+  const storedCloud = useLiveQuery(() => isCloudOn(), []);
+  // The switch moves the instant it is tapped; saving it takes a moment longer.
+  const [chosenCloud, setChosenCloud] = useState<boolean | null>(null);
+  const cloudOn = chosenCloud ?? storedCloud;
   const paired = useLiveQuery(async () => (await getToken()) !== null, []);
   // Re-read the modules when any table changes, so "what I can see" is never stale.
   const version = useLiveQuery(
@@ -91,7 +94,10 @@ export function BrainPage() {
         </p>
         {cloudAvailable && (
           <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3">
-            <input type="checkbox" className="h-6 w-6" checked={cloudOn === true} onChange={(e) => void setCloud(e.target.checked)} />
+            <input type="checkbox" className="h-6 w-6" checked={cloudOn === true} onChange={(e) => {
+                setChosenCloud(e.target.checked);
+                void setCloud(e.target.checked);
+              }} />
             Ask Claude in the cloud for smarter answers
           </label>
         )}

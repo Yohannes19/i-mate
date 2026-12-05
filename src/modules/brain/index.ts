@@ -1,5 +1,6 @@
 import { BrainIcon } from "@/app/icons";
 import type { AppModule } from "../types";
+import { BrainArt } from "./BrainArt";
 import { BrainPage } from "./BrainPage";
 
 export const brain: AppModule = {
@@ -7,5 +8,6 @@ export const brain: AppModule = {
   name: "Brain",
   path: "/brain",
   Icon: BrainIcon,
+  hero: BrainArt,
   Page: BrainPage,
 };

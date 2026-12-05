@@ -9,28 +9,42 @@ function greeting(hour: number): string {
   return "Good evening";
 }
 
-/** The Home screen is a grid of the modules, each showing only its icon and name.
- * No figures: what a module knows is shown inside it, once you open it. The grid is
- * built from the module list, so a new module just appears here. */
+/** The Home screen: the Brain as a big circle, then every other module as a tile in
+ * a grid. Tiles show only an icon and a name: what a module knows is shown inside it.
+ * The grid has at least two columns at every screen size (a phone gets two, never a
+ * single column), and is built from the module list, so a new module just appears. */
 export function Home() {
   // Read the clock once, when the screen opens, not on every re-render.
   const [hour] = useState(() => new Date().getHours());
+  const heroes = modules.filter((m) => m.hero);
+  const tiles = modules.filter((m) => !m.hero);
 
   return (
     <>
       <h1 className="scoreboard text-5xl sm:text-6xl">{greeting(hour)}</h1>
 
-      <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4" aria-label="Modules">
-        {modules.map(({ id, name, path, Icon }) => (
-          <li key={id}>
+      {heroes.map(({ id, name, path, hero: Art }) => (
+        <div key={id} className="mt-6 flex justify-center">
+          <Link to={path} className="group flex flex-col items-center gap-3 rounded-full">
+            <span className="flex h-44 w-44 items-center justify-center rounded-full border-2 border-ink bg-surface text-ink group-hover:bg-canvas sm:h-52 sm:w-52">
+              {Art && <Art className="h-28 w-28 sm:h-32 sm:w-32" />}
+            </span>
+            <span className="scoreboard text-4xl">{name}</span>
+          </Link>
+        </div>
+      ))}
+
+      <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" aria-label="Modules">
+        {tiles.map(({ id, name, path, Icon }) => (
+          <li key={id} className="min-w-0">
             <Link
               to={path}
-              className="flex h-full min-h-24 items-center gap-3 rounded-2xl border border-rule bg-surface p-5 hover:bg-canvas"
+              className="flex aspect-[5/4] flex-col items-center justify-center gap-2 rounded-2xl border border-rule bg-surface p-2 text-center hover:bg-canvas"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-canvas">
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-canvas">
                 <Icon />
               </span>
-              <span className="scoreboard text-3xl">{name}</span>
+              <span className="scoreboard text-2xl">{name}</span>
             </Link>
           </li>
         ))}
