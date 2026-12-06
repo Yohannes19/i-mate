@@ -99,6 +99,14 @@ never leave the device.
   reminders and AI counts go with it).
 - **iPhone:** push works only for the app installed to the Home Screen (iOS 16.4+). Android: Chrome/Edge.
 
+**Admin page.** `/admin` in the app (not linked anywhere) shows the owner how many accounts exist, how many are
+new or active this week, how many devices have notifications on, and AI calls per day and per person today.
+It reads `GET /v1/admin/stats`, which answers 404 to everyone except the emails in the `ADMIN_EMAILS` secret
+(comma separated; unset means nobody). Set it once, using the email of an account that already exists, because
+anyone who could sign up with a listed email first would become the admin:
+`npx wrangler secret put ADMIN_EMAILS --config worker/wrangler.toml`. It shows accounts and counts only; expenses,
+workouts and journal text never reach the server. To stop new sign-ups, change the `PAIRING_CODE` secret.
+
 Deploy the server with `npm run deploy:worker`. First-time secrets: `node scripts/make-vapid.mjs`
 (creates the push keys and the invite code; running it again makes NEW push keys, so every device must turn
 notifications on again), `node scripts/make-auth-secret.mjs` (signs sessions; running it again signs everyone out)

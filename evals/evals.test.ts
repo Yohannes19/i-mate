@@ -1,13 +1,22 @@
 import "fake-indexeddb/auto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type CallModel, type ModelReply } from "@/modules/brain/agent";
 import "@/modules/brain/allTools";
 import { listTools, runTool } from "@/modules/tools";
 import { CASES } from "./cases";
-import { truth } from "./dataset";
+import { NOW, truth } from "./dataset";
 import { gradeAnswer, passed } from "./grade";
 import { agentSystem, formatReport, freshWorld, phoneRulesSystem, runSystem, summarise } from "./run";
+
+// Some modules read the real clock (the reminders insight uses Date.now()). The fake person lives on
+// a fixed day, so pin the clock to it: otherwise "the dentist is tomorrow" turns into "the dentist was
+// yesterday" as the calendar moves and the baseline fails for no reason related to the code.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+afterAll(() => vi.useRealTimers());
 
 /** The deterministic half of the evals: they need no AI model and no key.
  *  1. the fake person's data is what we say it is,

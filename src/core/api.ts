@@ -127,7 +127,22 @@ async function authenticate(path: string, body: unknown, headers?: Record<string
   return token;
 }
 
+/** What the owner sees on the admin page (accounts and counts only; see worker/src/admin.ts). */
+export interface AdminStats {
+  generatedAt: number;
+  users: { total: number; newLast7Days: number; activeLast7Days: number };
+  devices: { total: number; withNotifications: number };
+  ai: {
+    dailyLimit: number;
+    callsToday: number;
+    last7Days: { day: string; calls: number; users: number }[];
+    topToday: { email: string; calls: number }[];
+  };
+}
+
 export const api = {
+  /** The owner's numbers. Anyone who isn't listed in ADMIN_EMAILS gets a 404. */
+  adminStats: (token: string) => request<AdminStats>("/v1/admin/stats", { token }),
   config: () => request<{ vapidPublicKey: string }>("/v1/config"),
 
   // Accounts. Creating one needs the invite code from the person who runs the server.

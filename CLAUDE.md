@@ -55,6 +55,9 @@ further down). The first two bullets below are the originals:
   runs `npx wrangler login` themselves.
 - When patching files with scripts, assert each replacement matched.
 
+- Admin: `worker/src/admin.ts` + `GET /v1/admin/stats` + the hidden `/admin` page (`src/app/Admin.tsx`). The server
+  decides who may see it (`ADMIN_EMAILS` secret; non-admins get a plain 404). Read-only, accounts and counts only,
+  never anything a person wrote. Do not add per-user content views.
 - Crowding: a screen lists its main thing first. Fitness opens only the "Next up" plan day (others are one row,
   open on tap); the workout page keeps stats + rest timer to one row. Check new screens at 390px and 320px.
 - CI: `.github/workflows/ci.yml` runs lint, `tsc -b`, `npm test`, then Playwright. Not yet run on GitHub (no remote

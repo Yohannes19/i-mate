@@ -1,3 +1,4 @@
+import { adminStats, requireAdmin } from "./admin";
 import { chat, MAX_BODY_CHARS, type AiClient, geminiClient } from "./ai";
 import { authFor, checkInvite, createDevice, deleteDevice, getCaller, requireDevice, type Auth } from "./auth";
 import type { Env, ExecutionContext, ScheduledController } from "./env";
@@ -44,6 +45,12 @@ export async function handle(
 
   // Everything below needs a signed-in user.
   const caller = await getCaller(auth, request);
+
+  // The owner's numbers (accounts and AI use). Anyone else gets a plain 404.
+  if (method === "GET" && path === "/v1/admin/stats") {
+    requireAdmin(env, caller.email);
+    return json(await adminStats(env, db, now));
+  }
 
   // Register this phone or browser as one of the user's devices.
   if (method === "POST" && path === "/v1/devices") return json(await createDevice(db, caller.userId, now), 201);

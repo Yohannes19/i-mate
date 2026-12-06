@@ -28,6 +28,8 @@ export class FakeServer {
   devices = new Set<string>();
   /** How the fake "ask the cloud AI" endpoint behaves. */
   ai: "ok" | "unset" | "busy" | "tools" = "ok";
+  /** Whether the signed-in account may see the admin numbers. */
+  admin = false;
   /** Every conversation the app sent to the AI endpoint, in order. */
   chats: { contents: { role: string; parts: Record<string, any>[] }[]; tools: { name: string }[]; allowTools: boolean }[] = [];
 
@@ -71,6 +73,20 @@ export class FakeServer {
       const signedIn = request.headers().authorization === `Bearer ${TOKEN}`;
       if (url.pathname === "/api/auth/sign-out") return send(200, { success: true });
       if (!signedIn) return send(401, { error: "Sign in again." });
+      if (url.pathname === "/v1/admin/stats") {
+        if (!this.admin) return send(404, { error: "Not found." });
+        return send(200, {
+          generatedAt: Date.parse("2026-12-06T09:30:00Z"),
+          users: { total: 3, newLast7Days: 1, activeLast7Days: 2 },
+          devices: { total: 4, withNotifications: 2 },
+          ai: {
+            dailyLimit: 100,
+            callsToday: 12,
+            last7Days: [{ day: "2026-12-05", calls: 5, users: 1 }, { day: "2026-12-06", calls: 12, users: 2 }],
+            topToday: [{ email: "owner@example.test", calls: 8 }, { email: "friend@example.test", calls: 4 }],
+          },
+        });
+      }
       if (url.pathname === "/v1/devices") {
         this.devices.add(DEVICE);
         return send(201, { deviceId: DEVICE });

@@ -36,6 +36,8 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** Secret, optional: turns on the cloud AI. Without it the endpoint says it isn't set up. */
   GEMINI_API_KEY?: string;
+  /** Comma-separated emails allowed to see /v1/admin/stats. Empty or unset: nobody can. */
+  ADMIN_EMAILS?: string;
   /** Which Gemini model answers. Defaults in ai.ts. */
   AI_MODEL?: string;
   /** Questions per device per day (UTC). Defaults in ai.ts. */

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 import "./index.css";
+import { Admin } from "./app/Admin";
 import { Home } from "./app/Home";
 import { Settings } from "./app/Settings";
 import { Shell } from "./app/Shell";
@@ -32,6 +33,7 @@ createRoot(document.getElementById("root")!).render(
             ...routes.map((r) => <Route key={r.path} path={r.path} element={<r.Element />} />),
           ])}
           <Route path="/settings" element={<Settings />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>

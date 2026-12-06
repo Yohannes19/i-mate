@@ -1,47 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { addExpense } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { addExpense, seed } from "./helpers";
 import { FakeServer, TOKEN } from "./fakeServer";
-
-/** Write rows straight into IndexedDB, for set-ups too slow to click through. */
-async function seed(page: Page, store: string, rows: unknown[]) {
-  // A freshly deployed app can reload itself once (the service worker updating), which
-  // would cut this call off mid-way; writing the same rows again is harmless, so retry.
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await writeRows(page, store, rows);
-    } catch (error) {
-      if (attempt >= 3 || !/context was destroyed|navigation/i.test(String(error))) throw error;
-      await page.waitForLoadState("load");
-    }
-  }
-}
-
-async function writeRows(page: Page, store: string, rows: unknown[]) {
-  await page.evaluate(
-    async ([name, items]) => {
-      // Wait until the app has created the finished database (Dexie stores version 5 as 50):
-      // opening it too early would create an empty one with no tables.
-      for (let i = 0; i < 100; i++) {
-        const found = (await indexedDB.databases()).find((d) => d.name === "personalos");
-        if (found && (found.version ?? 0) >= 50) break;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      await new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open("personalos");
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const database = open.result;
-          const tx = database.transaction(name as string, "readwrite");
-          for (const row of items as unknown[]) tx.objectStore(name as string).put(row);
-          tx.oncomplete = () => (database.close(), resolve());
-          tx.onerror = () => reject(tx.error);
-        };
-      });
-    },
-    [store, rows] as const,
-  );
-}
 
 test.describe("home", () => {
   test("shows the modules and nothing else", async ({ page }) => {
