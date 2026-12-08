@@ -78,3 +78,17 @@ export const BrainIcon = (p: IconProps) => (
     <path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16.500l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z" />
   </Svg>
 );
+
+/** A capsule: medication. */
+export const PillIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10.500 20.500a4.950 4.950 0 0 1-7-7l10-10a4.950 4.950 0 0 1 7 7zM8.500 8.500l7 7" />
+  </Svg>
+);
+
+/** A card with a circling arrow: things that renew. */
+export const RepeatIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4" />
+  </Svg>
+);

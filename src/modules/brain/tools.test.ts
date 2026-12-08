@@ -37,9 +37,9 @@ async function seedMoney() {
 }
 
 describe("the tool list", () => {
-  it("offers the nine tools, each with a description and a parameter schema", () => {
+  it("offers the eleven tools, each with a description and a parameter schema", () => {
     const names = listTools().map((t) => t.name).sort();
-    expect(names).toEqual(["compare_mood_workout_days", "get_budget_status", "get_exercise_progress", "get_mood", "get_plan_progress", "get_reminders", "get_spending", "get_workouts", "list_expenses"]);
+    expect(names).toEqual(["compare_mood_workout_days", "get_budget_status", "get_exercise_progress", "get_medications", "get_mood", "get_plan_progress", "get_reminders", "get_spending", "get_subscriptions", "get_workouts", "list_expenses"]);
     for (const d of declarations()) {
       expect(d.name).toMatch(/^[a-z][a-z0-9_]{0,39}$/); // what the server accepts
       expect(d.description.length).toBeGreaterThan(20);

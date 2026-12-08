@@ -24,7 +24,7 @@ Separate from the owner's DineOps project.
 - `e2e/`: offline, installability, axe (WCAG 2.2 AA, light and dark), 320px reflow.
 
 ## Modules (what exists)
-Current modules: brain, expenses, fitness, reminders, journal (details in the notes
+Current modules: brain, expenses, subscriptions, fitness, medication, reminders, journal (details in the notes
 further down). The first two bullets below are the originals:
 - `expenses`: quick add (amount, plate-coloured category, note, date), month view with
   total, optional monthly budget, per-category breakdown and a receipt-style list; edit,
@@ -75,7 +75,7 @@ further down). The first two bullets below are the originals:
 - Device token / `deviceId` are device-only settings: excluded from backups and kept across restore.
 - Home is a launcher built from `modules/index.ts`; the tab bar shows only the first 3 modules. A module supplies `Summary` and optional `quickAdd`.
 - Browser tests mock the server with `e2e/fakeServer.ts`; never hit the real Worker from tests. Grant real notification permission for service-worker tests.
-- Modules now: Brain, Expenses, Fitness, Reminders, Journal. db v6 DROPS the tables of removed modules (never edit old `db.version` blocks; add a new one). A journal entry's key is its date.
+- Modules now: Brain, Expenses, Subscriptions, Fitness, Medication, Reminders, Journal. Subscriptions store one `anchorDate` and WORK OUT the next renewal each time (nothing is rewritten when a charge passes). Medication logs doses per day (`id = medicationId|date`); the Brain tools never return the dose strength. db v8 added both. The Worker accepts at most 12 tools per request: there are 11 now, so one slot is left. db v6 DROPS the tables of removed modules (never edit old `db.version` blocks; add a new one). A journal entry's key is its date.
 - A module the Brain should know about calls `registerInsight` (plain-sentence facts, no free text). Cloud AI is opt-in, shows exactly what is sent, and the Worker holds the key. Worker migration 0002 = `ai_usage` (daily AI quota).
 - Home = Brain circle (`hero` art on the module) + grid of tiles (`grid-cols-2`, never one column) with only icon + name. Layout is tested at 320/390/768/1280 px.
 - Cloud AI is Google Gemini (REST, key in the `x-goog-api-key` header; secret `GEMINI_API_KEY`, var `AI_MODEL`). The `AiClient` interface in `worker/src/ai.ts` is the seam: swapping provider means one new client and its tests.

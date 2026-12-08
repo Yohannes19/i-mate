@@ -74,13 +74,15 @@ function InstallSection() {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Everything a backup holds, in words: "2 expenses, 1 workout, 3 journal entries". Empty kinds are left out. */
-function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "journal" | "planDays">): string {
+function describe(b: Pick<Backup, "expenses" | "workouts" | "reminders" | "journal" | "planDays" | "subscriptions" | "medications">): string {
   const parts = [
     b.expenses.length && plural(b.expenses.length, "expense"),
     b.workouts.length && plural(b.workouts.length, "workout"),
     b.reminders.length && plural(b.reminders.length, "reminder"),
     b.journal.length && plural(b.journal.length, "journal entry", "journal entries"),
     b.planDays.length && plural(b.planDays.length, "plan day"),
+    b.subscriptions.length && plural(b.subscriptions.length, "subscription"),
+    b.medications.length && plural(b.medications.length, "medication"),
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "no data";
 }
@@ -91,6 +93,8 @@ function DataSection() {
     workouts: await db.workouts.count(),
     reminders: await db.reminders.count(),
     journal: await db.journal.count(),
+    subscriptions: await db.subscriptions.count(),
+    medications: await db.medications.count(),
   }));
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -158,7 +162,8 @@ function DataSection() {
         <strong className="num">{counts?.workouts ?? 0}</strong> workouts,{" "}
         <strong className="num">{counts?.reminders ?? 0}</strong> reminders,{" "}
         <strong className="num">{counts?.journal ?? 0}</strong> journal entries,{" "}
-
+        <strong className="num">{counts?.subscriptions ?? 0}</strong> subscriptions,{" "}
+        <strong className="num">{counts?.medications ?? 0}</strong> medications.
       </p>
       <p className="text-ink-soft">
         There is no copy anywhere else. If this phone is lost or its browser data is cleared,

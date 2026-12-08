@@ -7,9 +7,9 @@ test.describe("home", () => {
   test("shows the modules and nothing else", async ({ page }) => {
     await page.goto("/");
     const main = page.getByRole("main");
-    await expect(main.getByRole("list", { name: "Modules" }).getByRole("link")).toHaveCount(4);
+    await expect(main.getByRole("list", { name: "Modules" }).getByRole("link")).toHaveCount(6);
     await expect(main.getByRole("button")).toHaveCount(0);
-    await expect(main.getByRole("link")).toHaveCount(5); // four tiles + the Brain circle, and no other links
+    await expect(main.getByRole("link")).toHaveCount(7); // six tiles + the Brain circle, and no other links
   });
 
   test("the tiles show only the module's name: no figures, even when there is data", async ({ page }) => {
@@ -24,7 +24,7 @@ test.describe("home", () => {
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
     await page.goto("/");
-    const names = ["Expenses", "Fitness", "Reminders", "Journal"];
+    const names = ["Expenses", "Subscriptions", "Fitness", "Medication", "Reminders", "Journal"];
     const tiles = page.getByRole("list", { name: "Modules" }).getByRole("link");
     await expect(tiles).toHaveText(names); // exactly the names, in order, and nothing more
     const text = (await page.getByRole("main").innerText()).toLowerCase();
@@ -34,7 +34,7 @@ test.describe("home", () => {
   });
 
   test("each tile opens its module", async ({ page }) => {
-    for (const name of ["Brain", "Expenses", "Fitness", "Reminders", "Journal"]) {
+    for (const name of ["Brain", "Expenses", "Subscriptions", "Fitness", "Medication", "Reminders", "Journal"]) {
       await page.goto("/");
       await page.getByRole("main").getByRole("link", { name: new RegExp(`^${name}$`) }).click();
       await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("the brain", () => {
     await page.getByLabel("Ask a question").fill("Give me an overview of today");
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     const log = page.getByRole("log", { name: "Conversation" });
-    for (const name of ["Expenses", "Fitness", "Reminders", "Journal"]) await expect(log).toContainText(name);
+    for (const name of ["Expenses", "Subscriptions", "Fitness", "Medication", "Reminders", "Journal"]) await expect(log).toContainText(name);
 
     await page.getByLabel("Ask a question").fill("what is the capital of France");
     await page.getByRole("button", { name: "Ask", exact: true }).click();

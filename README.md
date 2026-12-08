@@ -13,6 +13,8 @@ opt-in cloud AI.
   what you did last time, has one-tap repeat and a rest timer, keeps history, and charts progress.
 - **Reminders:** notifications that arrive even when the app is closed.
 - **Journal:** one entry a day (mood 1-5 and optional notes).
+- **Subscriptions:** what renews and when; weekly, monthly and yearly prices added up as a per-month and per-year total. Paused ones stop counting.
+- **Medication:** tick off each dose through the day; a 7-day share of expected doses taken.
 - **Brain:** ask questions across all modules; answered on the phone, or by Gemini if you opt in.
 - **Installable (PWA):** home-screen icon, offline, dark mode.
 

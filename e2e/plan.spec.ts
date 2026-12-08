@@ -5,6 +5,7 @@ const day = (page: Page, name: string) => page.getByRole("list", { name: "Traini
 
 /** Only the next day shows its exercises; open any other day to read them. */
 async function expand(page: Page, name: string) {
+  await expect(day(page, name)).toBeVisible(); // a day that was just added may not be drawn yet
   const toggle = page.getByRole("button", { name: `Show exercises for ${name}` });
   if (await toggle.count()) await toggle.click();
   return day(page, name);

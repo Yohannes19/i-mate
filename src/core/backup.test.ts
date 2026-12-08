@@ -169,7 +169,7 @@ describe("modules that were removed from the app", () => {
       weights: [{ date: "2026-12-03", grams: 80000, updatedAt: 1 }],
     });
     const parsed = parseBackup(JSON.stringify(file));
-    expect(Object.keys(parsed).sort()).toEqual(["app", "exportedAt", "expenses", "journal", "planDays", "reminders", "sets", "settings", "version", "workouts"].sort());
+    expect(Object.keys(parsed).sort()).toEqual(["app", "doseLogs", "exportedAt", "expenses", "journal", "medications", "planDays", "reminders", "sets", "settings", "subscriptions", "version", "workouts"].sort());
     const other = createDatabase(`test-${Math.random()}`);
     await restoreBackup(other, parsed);
     expect(await other.expenses.count()).toBe(1);
@@ -195,7 +195,7 @@ describe("modules that were removed from the app", () => {
     const after = createDatabase(name); // the app's current schema
     await after.open();
     const tables = after.tables.map((t) => t.name).sort();
-    expect(tables).toEqual(["expenses", "journal", "outbox", "planDays", "reminders", "sets", "settings", "workouts"]);
+    expect(tables).toEqual(["doseLogs", "expenses", "journal", "medications", "outbox", "planDays", "reminders", "sets", "settings", "subscriptions", "workouts"]);
     expect(await after.expenses.count()).toBe(1); // untouched
     expect((await after.journal.get("2026-12-03"))?.text).toBe("kept"); // untouched
   });
@@ -224,5 +224,43 @@ describe("the workout plan in a backup", () => {
   ])("rejects %s", async (_n, corrupt) => {
     const backup = corrupt(JSON.parse(JSON.stringify(await exportBackup(db))));
     expect(() => parseBackup(JSON.stringify(backup))).toThrow(/valid backup/);
+  });
+});
+
+describe("subscriptions and medication in a backup", () => {
+  const sub = { id: "s1", name: "Netflix", amountCents: 1299, period: "monthly" as const, anchorDate: "2026-12-05", active: true, createdAt: 1 };
+  const med = { id: "m1", name: "Vitamin D", dose: "1000 IU", perDay: 1, active: true, createdAt: 1 };
+  const log = { id: "m1|2026-12-05", medicationId: "m1", date: "2026-12-05", taken: 1 };
+
+  it("round-trips through a file and replaces what was there", async () => {
+    await db.subscriptions.add(sub);
+    await db.medications.add(med);
+    await db.doseLogs.add(log);
+    const file = JSON.stringify(await exportBackup(db));
+    const other = createDatabase(`test-${Math.random()}`);
+    await other.subscriptions.add({ ...sub, id: "old" });
+    await restoreBackup(other, parseBackup(file));
+    expect(await other.subscriptions.toArray()).toEqual([sub]);
+    expect(await other.medications.toArray()).toEqual([med]);
+    expect(await other.doseLogs.toArray()).toEqual([log]);
+  });
+
+  it("an older file with neither still loads", async () => {
+    const old: any = JSON.parse(JSON.stringify(await exportBackup(db)));
+    delete old.subscriptions;
+    delete old.medications;
+    delete old.doseLogs;
+    const parsed = parseBackup(JSON.stringify(old));
+    expect([parsed.subscriptions, parsed.medications, parsed.doseLogs]).toEqual([[], [], []]);
+  });
+
+  it.each([
+    ["a subscription with a zero price", (b: any) => ((b.subscriptions = [{ ...sub, amountCents: 0 }]), b)],
+    ["a subscription billed 'hourly'", (b: any) => ((b.subscriptions = [{ ...sub, period: "hourly" }]), b)],
+    ["a medication taken 9 times a day", (b: any) => ((b.medications = [{ ...med, perDay: 9 }]), b)],
+    ["a dose log for a medication that isn't in the file", (b: any) => ((b.doseLogs = [log]), b)],
+  ])("rejects %s", async (_n, mutate) => {
+    const file = mutate(JSON.parse(JSON.stringify(await exportBackup(db))));
+    expect(() => parseBackup(JSON.stringify(file))).toThrow(/valid backup/);
   });
 });

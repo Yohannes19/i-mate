@@ -4,4 +4,6 @@ import "../expenses/tools";
 import "../fitness/tools";
 import "../reminders/tools";
 import "../journal/tools";
+import "../medication/tools";
+import "../subscriptions/tools";
 import "./tools";

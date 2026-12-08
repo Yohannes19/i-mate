@@ -95,6 +95,42 @@ export interface JournalEntry {
   updatedAt: number;
 }
 
+/** Something taken regularly: a pill, a vitamin. */
+export interface Medication {
+  id: string;
+  name: string;
+  /** Free-form, short: "10 mg", "2 tablets". May be empty. */
+  dose: string;
+  /** How many times a day it is taken, 1 to 4. */
+  perDay: number;
+  /** Paused ones stay in the list but are no longer expected. */
+  active: boolean;
+  createdAt: number;
+}
+
+/** How many doses of one medication were taken on one day. The id is `${medicationId}|${date}`. */
+export interface DoseLog {
+  id: string;
+  medicationId: string;
+  date: ISODate;
+  taken: number;
+}
+
+export type BillingPeriod = "weekly" | "monthly" | "yearly";
+
+/** Something that charges you again and again (streaming, gym, insurance...). */
+export interface Subscription {
+  id: string;
+  name: string;
+  amountCents: number; // per billing period, whole cents, always positive
+  period: BillingPeriod;
+  /** A date it charged or will charge; later renewals are worked out from it. */
+  anchorDate: ISODate;
+  /** Paused or cancelled ones stay in the list but stop counting. */
+  active: boolean;
+  createdAt: number;
+}
+
 /** A change waiting to reach the server. Kept on the device so it survives being
  * offline or closing the app, and is retried until the server accepts it. */
 export interface OutboxItem {
@@ -120,6 +156,9 @@ export type PersonalOSDB = Dexie & {
   reminders: EntityTable<Reminder, "id">;
   journal: EntityTable<JournalEntry, "date">;
   planDays: EntityTable<PlanDay, "id">;
+  medications: EntityTable<Medication, "id">;
+  doseLogs: EntityTable<DoseLog, "id">;
+  subscriptions: EntityTable<Subscription, "id">;
   outbox: EntityTable<OutboxItem, "id">;
 };
 
@@ -164,6 +203,8 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
   });
   // Version 7: the weekly workout plan.
   db.version(7).stores({ planDays: "id, order" });
+  // Version 8: subscriptions and medication.
+  db.version(8).stores({ subscriptions: "id", medications: "id", doseLogs: "id, date" });
   return db;
 }
 
