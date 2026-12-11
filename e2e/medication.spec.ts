@@ -65,6 +65,7 @@ test("medication and its history survive a backup and restore", async ({ page },
   await page.goto("/medication");
   await add(page, "Iron");
   await page.getByRole("button", { name: "Take Iron" }).click();
+  await expect(page.getByText("1 of 1 today")).toBeVisible(); // saved, before leaving the page
   await page.goto("/settings");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save a backup" }).click()]);
   const file = info.outputPath("backup.json");

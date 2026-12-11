@@ -45,7 +45,7 @@ export function Home() {
               <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-canvas">
                 <Icon />
               </span>
-              <span className="scoreboard text-2xl">{name}</span>
+              <span className="scoreboard max-w-full text-xl [overflow-wrap:anywhere] min-[360px]:text-2xl">{name}</span>
             </Link>
           </li>
         ))}
