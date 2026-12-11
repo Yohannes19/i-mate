@@ -1,5 +1,4 @@
 import {
-  CATEGORIES,
   type Expense,
   type JournalEntry,
   type PersonalOSDB,
@@ -12,7 +11,7 @@ import {
   type Workout,
   type WorkoutSet,
 } from "./db";
-import { isISODate } from "./dates";
+import { isObject, RECORD_CHECKS } from "./records";
 
 /** Backup and restore. Data lives only on this device, so a file you keep
  * somewhere safe is the ONLY recovery from a lost phone or cleared browser. */
@@ -74,13 +73,7 @@ export async function exportBackup(db: PersonalOSDB, now: Date = new Date()): Pr
 }
 
 /** Settings that belong to one device and must not travel in a backup. */
-export const DEVICE_ONLY_SETTINGS = ["apiToken", "deviceId", "accountEmail"];
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isString = (v: unknown): v is string => typeof v === "string" && v.length > 0;
-const isWholeNumber = (v: unknown, min = 0): v is number =>
-  typeof v === "number" && Number.isSafeInteger(v) && v >= min;
+export const DEVICE_ONLY_SETTINGS = ["apiToken", "deviceId", "accountEmail", "syncEnabled", "syncAccount", "syncCursor", "preSyncBackup"];
 
 function fail(what: string, index: number): never {
   throw new Error(`This file isn't a valid backup: ${what} #${index + 1} is malformed.`);
@@ -110,30 +103,14 @@ export function parseBackup(text: string): Backup {
   };
 
   const expenses = list("expenses").map((e, i) => {
-    if (
-      !isObject(e) ||
-      !isString(e.id) ||
-      !isWholeNumber(e.amountCents, 1) ||
-      !(CATEGORIES as readonly unknown[]).includes(e.category) ||
-      typeof e.note !== "string" ||
-      !isString(e.date) ||
-      !isISODate(e.date) ||
-      !isWholeNumber(e.createdAt)
-    ) {
+    if (!isObject(e) || !RECORD_CHECKS.expenses(e)) {
       fail("expense", i);
     }
     return e as unknown as Expense;
   });
 
   const workouts = list("workouts").map((w, i) => {
-    if (
-      !isObject(w) ||
-      !isString(w.id) ||
-      !isString(w.date) ||
-      !isISODate(w.date) ||
-      typeof w.name !== "string" ||
-      !isWholeNumber(w.createdAt)
-    ) {
+    if (!isObject(w) || !RECORD_CHECKS.workouts(w)) {
       fail("workout", i);
     }
     return w as unknown as Workout;
@@ -141,16 +118,7 @@ export function parseBackup(text: string): Backup {
 
   const workoutIds = new Set(workouts.map((w) => w.id));
   const sets = list("sets").map((s, i) => {
-    if (
-      !isObject(s) ||
-      !isString(s.id) ||
-      !isString(s.workoutId) ||
-      !workoutIds.has(s.workoutId) || // a set must belong to a workout in this file
-      !isString(s.exercise) ||
-      !isWholeNumber(s.reps, 1) ||
-      !isWholeNumber(s.weightGrams) ||
-      !isWholeNumber(s.createdAt)
-    ) {
+    if (!isObject(s) || !RECORD_CHECKS.sets(s) || !workoutIds.has(s.workoutId as string) /* a set must belong to a workout in this file */) {
       fail("set", i);
     }
     return s as unknown as WorkoutSet;
@@ -158,28 +126,14 @@ export function parseBackup(text: string): Backup {
 
   // Optional: files saved before budgets existed have no "settings".
   const settings = (Array.isArray(raw.settings) ? raw.settings : []).map((s, i) => {
-    if (
-      !isObject(s) ||
-      !isString(s.key) ||
-      !(s.value === null || typeof s.value === "string" || (typeof s.value === "number" && Number.isFinite(s.value)))
-    ) {
+    if (!isObject(s) || !RECORD_CHECKS.settings(s)) {
       fail("setting", i);
     }
     return s as unknown as Setting;
   });
 
   const reminders = (Array.isArray(raw.reminders) ? raw.reminders : []).map((r, i) => {
-    if (
-      !isObject(r) ||
-      !isString(r.id) ||
-      !isString(r.title) ||
-      !isWholeNumber(r.dueAt) ||
-      !["none", "daily", "weekly", "monthly"].includes(r.repeat as string) ||
-      !(r.anchorDay === null || isWholeNumber(r.anchorDay, 1)) ||
-      !isString(r.timezone) ||
-      typeof r.done !== "boolean" ||
-      !isWholeNumber(r.createdAt)
-    ) {
+    if (!isObject(r) || !RECORD_CHECKS.reminders(r)) {
       fail("reminder", i);
     }
     return r as unknown as Reminder;
@@ -188,80 +142,34 @@ export function parseBackup(text: string): Backup {
   const optional = (key: string): unknown[] => (Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []);
 
   const journal = optional("journal").map((j, i) => {
-    if (
-      !isObject(j) ||
-      !isString(j.date) ||
-      !isISODate(j.date) ||
-      !isWholeNumber(j.mood, 1) ||
-      (j.mood as number) > 5 ||
-      typeof j.text !== "string" ||
-      !isWholeNumber(j.updatedAt)
-    ) {
+    if (!isObject(j) || !RECORD_CHECKS.journal(j)) {
       fail("journal entry", i);
     }
     return j as unknown as JournalEntry;
   });
   const planDays = optional("planDays").map((p, i) => {
-    if (
-      !isObject(p) ||
-      !isString(p.id) ||
-      !isString(p.name) ||
-      !isWholeNumber(p.order) ||
-      !Array.isArray(p.exercises) ||
-      p.exercises.length > 20 ||
-      !p.exercises.every(
-        (e) => isObject(e) && isString(e.name) && isWholeNumber(e.sets, 1) && (e.sets as number) <= 10 && isWholeNumber(e.reps, 1) && (e.reps as number) <= 100,
-      )
-    ) {
+    if (!isObject(p) || !RECORD_CHECKS.planDays(p)) {
       fail("plan day", i);
     }
     return p as unknown as PlanDay;
   });
 
   const subscriptions = optional("subscriptions").map((s, i) => {
-    if (
-      !isObject(s) ||
-      !isString(s.id) ||
-      !isString(s.name) ||
-      !isWholeNumber(s.amountCents, 1) ||
-      !["weekly", "monthly", "yearly"].includes(s.period as string) ||
-      !isString(s.anchorDate) ||
-      !isISODate(s.anchorDate) ||
-      typeof s.active !== "boolean" ||
-      !isWholeNumber(s.createdAt)
-    ) {
+    if (!isObject(s) || !RECORD_CHECKS.subscriptions(s)) {
       fail("subscription", i);
     }
     return s as unknown as Subscription;
   });
 
   const medications = optional("medications").map((m, i) => {
-    if (
-      !isObject(m) ||
-      !isString(m.id) ||
-      !isString(m.name) ||
-      typeof m.dose !== "string" ||
-      !isWholeNumber(m.perDay, 1) ||
-      (m.perDay as number) > 4 ||
-      typeof m.active !== "boolean" ||
-      !isWholeNumber(m.createdAt)
-    ) {
+    if (!isObject(m) || !RECORD_CHECKS.medications(m)) {
       fail("medication", i);
     }
     return m as unknown as Medication;
   });
   const medicationIds = new Set(medications.map((m) => m.id));
   const doseLogs = optional("doseLogs").map((l, i) => {
-    if (
-      !isObject(l) ||
-      !isString(l.id) ||
-      !isString(l.medicationId) ||
-      !medicationIds.has(l.medicationId) || // a log must belong to a medication in this file
-      !isString(l.date) ||
-      !isISODate(l.date) ||
-      !isWholeNumber(l.taken, 1) ||
-      (l.taken as number) > 4
-    ) {
+    if (!isObject(l) || !RECORD_CHECKS.doseLogs(l) || !medicationIds.has(l.medicationId as string) /* a log must belong to a medication in this file */) {
       fail("dose log", i);
     }
     return l as unknown as DoseLog;

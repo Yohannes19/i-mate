@@ -195,7 +195,7 @@ describe("modules that were removed from the app", () => {
     const after = createDatabase(name); // the app's current schema
     await after.open();
     const tables = after.tables.map((t) => t.name).sort();
-    expect(tables).toEqual(["doseLogs", "expenses", "journal", "medications", "outbox", "planDays", "reminders", "sets", "settings", "subscriptions", "workouts"]);
+    expect(tables).toEqual(["doseLogs", "expenses", "journal", "medications", "outbox", "planDays", "reminders", "sets", "settings", "subscriptions", "syncMeta", "workouts"]);
     expect(await after.expenses.count()).toBe(1); // untouched
     expect((await after.journal.get("2026-12-03"))?.text).toBe("kept"); // untouched
   });

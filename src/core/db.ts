@@ -116,6 +116,21 @@ export interface DoseLog {
   taken: number;
 }
 
+/** What sync remembers about each record it has seen: a fingerprint of its content, so a change is
+ * noticed by comparing, and whether that change still has to be sent. Never part of a backup. */
+export interface SyncMeta {
+  /** `${table}|${id}` */
+  k: string;
+  table: string;
+  id: string;
+  /** Fingerprint of the record as last seen ("" for a deleted one). */
+  hash: string;
+  /** When it last changed (ms): the later of two conflicting edits wins. */
+  updatedAt: number;
+  dirty: boolean;
+  deleted: boolean;
+}
+
 export type BillingPeriod = "weekly" | "monthly" | "yearly";
 
 /** Something that charges you again and again (streaming, gym, insurance...). */
@@ -157,6 +172,7 @@ export type PersonalOSDB = Dexie & {
   journal: EntityTable<JournalEntry, "date">;
   planDays: EntityTable<PlanDay, "id">;
   medications: EntityTable<Medication, "id">;
+  syncMeta: EntityTable<SyncMeta, "k">;
   doseLogs: EntityTable<DoseLog, "id">;
   subscriptions: EntityTable<Subscription, "id">;
   outbox: EntityTable<OutboxItem, "id">;
@@ -205,6 +221,8 @@ export function createDatabase(name = "personalos"): PersonalOSDB {
   db.version(7).stores({ planDays: "id, order" });
   // Version 8: subscriptions and medication.
   db.version(8).stores({ subscriptions: "id", medications: "id", doseLogs: "id, date" });
+  // Version 9: what sync has seen of each record.
+  db.version(9).stores({ syncMeta: "k" });
   return db;
 }
 

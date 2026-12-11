@@ -41,8 +41,8 @@ export function AccountSheet({ initial = "in", onClose }: { initial?: "in" | "up
     <Sheet title={creating ? "Create an account" : "Sign in"} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 px-5 py-5" noValidate>
         <p className="text-base text-ink-soft">
-          An account is only needed for reminders that arrive while the app is closed, and for the cloud AI. Your expenses,
-          workouts and journal never leave this phone.
+          An account is needed for reminders that arrive while the app is closed, for the cloud AI, and for optional sync.
+          Your expenses, workouts and journal stay on this phone unless you turn on sync in Settings.
         </p>
         <div>
           <label htmlFor="account-email" className="text-base font-medium">

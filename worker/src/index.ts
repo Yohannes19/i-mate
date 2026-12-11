@@ -3,6 +3,7 @@ import { chat, MAX_BODY_CHARS, type AiClient, geminiClient } from "./ai";
 import { authFor, checkInvite, createDevice, deleteDevice, getCaller, requireDevice, type Auth } from "./auth";
 import type { Env, ExecutionContext, ScheduledController } from "./env";
 import { corsHeaders, HttpError, json, readJson } from "./http";
+import { deleteAll, MAX_SYNC_BODY_CHARS, parseSince, pullChanges, pushChanges, validateChanges } from "./sync";
 import { sendPush, type Vapid } from "./push";
 import {
   claimInbox,
@@ -60,6 +61,16 @@ export async function handle(
   if (method === "POST" && path === "/v1/ai/chat") {
     const body = await readJson(request, MAX_BODY_CHARS);
     return json(await chat(env, db, caller.userId, body, now, deps.makeAiClient ?? geminiClient));
+  }
+
+  // Sync: the person's records, per account (not per device). See sync.ts.
+  if (method === "POST" && path === "/v1/sync/push") {
+    const changes = validateChanges(await readJson(request, MAX_SYNC_BODY_CHARS), now);
+    return json(await pushChanges(db, caller.userId, changes));
+  }
+  if (method === "DELETE" && path === "/v1/sync") return json({ deleted: await deleteAll(db, caller.userId) });
+  if (method === "GET" && path === "/v1/sync/pull") {
+    return json(await pullChanges(db, caller.userId, parseSince(url.searchParams.get("since"))));
   }
 
   // Everything below is about one particular device of this user.

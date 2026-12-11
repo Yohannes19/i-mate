@@ -5,6 +5,7 @@ import { db } from "@/core/db";
 import { isIOS, useInstallPrompt } from "@/core/device";
 import { AccountPanel } from "./Account";
 import { NotificationPanel } from "./Notifications";
+import { SyncPanel } from "./SyncPanel";
 
 const BUTTON =
   "inline-flex h-12 items-center justify-center rounded-lg px-5 text-base font-semibold";
@@ -34,9 +35,10 @@ export function Settings() {
       <div className="mt-8">
         <NotificationPanel />
       </div>
+      <SyncPanel />
       <DataSection />
       <p className="mt-8 text-sm text-ink-soft">
-        personalOS keeps everything on this device. If you sign in, only reminder titles and times, and the questions you ask the Brain in cloud mode, go to your server.
+        personalOS keeps your data on this device. If you sign in, reminder titles and times, and the questions you ask the Brain in cloud mode, go to your server. If you also turn on sync, your records are stored under your account there too.
       </p>
     </>
   );

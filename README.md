@@ -2,10 +2,11 @@
 
 A private, installable app for your money, your training and your days. It runs in the
 browser, stores your data on your own device, and works with no internet once installed.
-Expenses, workouts and journal entries never leave the device. Only two optional features
-use a small server (see "Reminders and push notifications" and "The Brain" below):
-reminders that must arrive while the app is closed (title and time only), and the
-opt-in cloud AI.
+Your data stays on the device unless you turn on **Sync** (see "Sync" below). Three optional
+features use a small server (see "Reminders and push notifications", "The Brain" and "Sync"):
+reminders that must arrive while the app is closed (title and time only), the opt-in cloud AI,
+and sync, which stores your records under your account so a lost phone or cleared browser data
+doesn't lose them.
 
 - **Expenses:** log spending in a few taps, set a monthly budget, see where it goes by
   category, and browse month by month. Delete is instant, with Undo.
@@ -80,7 +81,7 @@ The tab bar, routes and home screen pick it up from that list.
 Reminders live on the phone (IndexedDB). So a notification can arrive while the app is
 closed, each reminder's **title and time only** are also kept on a small server: a Cloudflare
 Worker (`worker/`, name `personalos-api`) with a D1 (SQLite) database. Expenses and workouts
-never leave the device.
+leave the device only if you turn on Sync (below).
 
 - A cron runs every minute, finds due reminders, and sends an **empty** Web Push (VAPID).
   The push only wakes the phone; the service worker (`src/sw.ts`) then asks the Worker for the
@@ -107,7 +108,28 @@ It reads `GET /v1/admin/stats`, which answers 404 to everyone except the emails 
 (comma separated; unset means nobody). Set it once, using the email of an account that already exists, because
 anyone who could sign up with a listed email first would become the admin:
 `npx wrangler secret put ADMIN_EMAILS --config worker/wrangler.toml`. It shows accounts and counts only; expenses,
-workouts and journal text never reach the server. To stop new sign-ups, change the `PAIRING_CODE` secret.
+workouts and journal text, even with Sync on. To stop new sign-ups, change the `PAIRING_CODE` secret.
+
+## Sync
+
+Optional, off by default (Settings > Sync, needs an account). It keeps every record (expenses, workouts, journal,
+plan, subscriptions, medication, reminders, the budget) under your account in D1, so a new phone, or a phone whose
+browser data was cleared, gets them back. **They are stored as plain JSON, not encrypted: whoever runs the server can
+read them.** "Delete my cloud data" removes them (`DELETE /v1/sync`); the phone keeps its own copy.
+
+- **No hooks in the modules.** `src/core/sync.ts` fingerprints every record (`syncMeta` table) and a scan compares
+  each record with its last fingerprint: changed or new means "send it", missing means "send a deletion". That also
+  covers Undo and restoring a backup file. A run is scan, pull (`GET /v1/sync/pull?since=N`), push
+  (`POST /v1/sync/push`, up to 200 changes); the server gives each account a change counter (`seq`) to page by.
+- **Conflicts: the later edit wins**, per record, by the time the change was noticed. Deletions are kept as
+  markers, so an old offline edit can't bring a deleted record back.
+- **Nothing from the server is trusted.** Each incoming record is checked with the same rules as a backup file
+  (`src/core/records.ts`), and the key must match the record. This device's login and sync settings
+  (`DEVICE_ONLY_SETTINGS`) never sync. Sync is tied to the account it was set up for; signing in as someone else on the
+  same device stops it instead of sending one person's records to another.
+- **Turning it on:** if the cloud is empty, this phone's data is sent. If it already has data you choose "Use the
+  cloud's data" (replaces this phone; a copy is kept and can be put back) or "Combine both" (this phone wins ties).
+- Limits per account: 50,000 records, 20 KB each. A record with a bad shape or an unknown kind is refused.
 
 Deploy the server with `npm run deploy:worker`. First-time secrets: `node scripts/make-vapid.mjs`
 (creates the push keys and the invite code; running it again makes NEW push keys, so every device must turn

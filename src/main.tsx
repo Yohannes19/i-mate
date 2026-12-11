@@ -8,12 +8,14 @@ import { Settings } from "./app/Settings";
 import { Shell } from "./app/Shell";
 import { modules } from "./modules";
 import { startOutboxSync } from "./core/outbox";
+import { startSync } from "./app/startSync";
 import { rollForward } from "./modules/reminders/repo";
 
 // Send any queued reminder changes, now and whenever the phone reconnects or the app
 // is reopened; and show repeating reminders at their NEXT time.
 void rollForward();
 startOutboxSync();
+startSync();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void rollForward();
 });

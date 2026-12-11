@@ -140,7 +140,21 @@ export interface AdminStats {
   };
 }
 
+export interface SyncChange {
+  table: string;
+  id: string;
+  updatedAt: number;
+  deleted: boolean;
+  data: Record<string, unknown> | null;
+}
+
 export const api = {
+  /** Your records, kept on the server under your account (see core/sync.ts). */
+  syncPush: (token: string, changes: SyncChange[]) => request<{ applied: number; cursor: number }>("/v1/sync/push", { method: "POST", token, body: { changes } }),
+  syncPull: (token: string, since: number) =>
+    request<{ changes: (SyncChange & { seq: number })[]; cursor: number; more: boolean }>(`/v1/sync/pull?since=${since}`, { token }),
+  /** Remove every synced record from the server. Nothing on this phone is touched. */
+  syncDelete: (token: string) => request<{ deleted: number }>("/v1/sync", { method: "DELETE", token }),
   /** The owner's numbers. Anyone who isn't listed in ADMIN_EMAILS gets a 404. */
   adminStats: (token: string) => request<AdminStats>("/v1/admin/stats", { token }),
   config: () => request<{ vapidPublicKey: string }>("/v1/config"),

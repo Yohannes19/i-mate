@@ -30,6 +30,9 @@ export class FakeServer {
   ai: "ok" | "unset" | "busy" | "tools" = "ok";
   /** Whether the signed-in account may see the admin numbers. */
   admin = false;
+  /** Synced records by "table|id": what the real server keeps per account. */
+  records = new Map<string, { table: string; id: string; updatedAt: number; deleted: boolean; data: unknown; seq: number }>();
+  seq = 0;
   /** Every conversation the app sent to the AI endpoint, in order. */
   chats: { contents: { role: string; parts: Record<string, any>[] }[]; tools: { name: string }[]; allowTools: boolean }[] = [];
 
@@ -86,6 +89,26 @@ export class FakeServer {
             topToday: [{ email: "owner@example.test", calls: 8 }, { email: "friend@example.test", calls: 4 }],
           },
         });
+      }
+      if (url.pathname === "/v1/sync/push" && request.method() === "POST") {
+        for (const c of body.changes) {
+          const key = `${c.table}|${c.id}`;
+          const existing = this.records.get(key);
+          if (existing && c.updatedAt < existing.updatedAt) continue; // the later change wins, as on the real server
+          this.records.set(key, { ...c, seq: ++this.seq });
+        }
+        return send(200, { applied: body.changes.length, cursor: this.seq });
+      }
+      if (url.pathname === "/v1/sync/pull") {
+        const since = Number(url.searchParams.get("since") ?? 0);
+        const all = [...this.records.values()].filter((r) => r.seq > since).sort((a, b) => a.seq - b.seq);
+        const page = all.slice(0, 500);
+        return send(200, { changes: page, cursor: page.length ? page[page.length - 1].seq : since, more: all.length > page.length });
+      }
+      if (url.pathname === "/v1/sync" && request.method() === "DELETE") {
+        const deleted = this.records.size;
+        this.records.clear();
+        return send(200, { deleted });
       }
       if (url.pathname === "/v1/devices") {
         this.devices.add(DEVICE);
