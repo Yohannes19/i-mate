@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { EMAIL, FakeServer, GOOD_CODE, PASSWORD, TOKEN, stubPush } from "./fakeServer";
-import { logSet, startWorkout } from "./helpers";
+import { logSet, startWorkout, overflowers } from "./helpers";
 
 let server: FakeServer;
 test.beforeEach(async ({ page, context }) => {
@@ -416,7 +416,7 @@ test("reminder screens fit a 320px phone", async ({ page }) => {
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
-    expect(scrollWidth, `${path} scrolls sideways`).toBeLessThanOrEqual(clientWidth);
+    expect(scrollWidth, `${path} scrolls sideways: ${await overflowers(page)}`).toBeLessThanOrEqual(clientWidth);
   }
   await page.goto("/reminders");
   await addReminder(page, "A fairly long reminder title to make sure it wraps nicely");

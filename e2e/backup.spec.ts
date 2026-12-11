@@ -51,6 +51,7 @@ test("a backup can be saved and restored, bringing everything back", async ({ pa
   await expect(confirm).toContainText("1 expense, 1 workout");
   await expect(confirm.getByRole("button", { name: "Keep my data" })).toBeFocused(); // safe choice first
   await confirm.getByRole("button", { name: "Replace everything" }).click();
+  await expect(page.getByText(/^Restored /)).toBeVisible(); // the restore has finished
   await expect(page.getByText("Restored 1 expense, 1 workout, 4 plan days.")).toBeVisible();
 
   await page.goto("/expenses");

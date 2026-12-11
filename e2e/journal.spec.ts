@@ -66,6 +66,7 @@ test("a backup carries the journal and restores it", async ({ page }, info) => {
   const confirm = page.getByRole("group", { name: "Confirm restore" });
   await expect(confirm).toContainText("1 journal entry");
   await confirm.getByRole("button", { name: "Replace everything" }).click();
+  await expect(page.getByText(/^Restored /)).toBeVisible(); // the restore has finished
 
   await page.goto("/journal");
   await expect(page.getByRole("region", { name: "Today" }).getByRole("radio", { name: "Okay" })).toBeChecked();

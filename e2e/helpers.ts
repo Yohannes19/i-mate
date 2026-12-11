@@ -26,7 +26,12 @@ export async function logSet(page: Page, exercise: string, weight: string, reps:
   await page.getByLabel("Exercise").fill(exercise);
   await page.getByLabel("Weight (kg)").fill(weight);
   await page.getByLabel("Reps").fill(reps);
+  // Wait until the set is really saved and shown: a test that moves on at once (opens another page, saves a
+  // backup) can otherwise run before the write lands, which only shows up on a slower machine.
+  const sets = page.getByRole("region", { name: "Sets" }).getByRole("listitem");
+  const before = await sets.count();
   await page.getByRole("button", { name: "Add set" }).click();
+  await expect(sets).toHaveCount(before + 1);
 }
 
 /** Write rows straight into IndexedDB, for set-ups too slow to click through. */
@@ -67,4 +72,16 @@ async function writeRows(page: Page, store: string, rows: unknown[]) {
     },
     [store, rows] as const,
   );
+}
+
+/** Which elements stick out past the right edge of the screen, for a readable failure message. */
+export async function overflowers(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const limit = document.documentElement.clientWidth;
+    return [...document.querySelectorAll("body *")]
+      .filter((el) => el.getBoundingClientRect().right > limit + 0.5)
+      .slice(0, 6)
+      .map((el) => `<${el.tagName.toLowerCase()} class="${String(el.getAttribute("class") ?? "").slice(0, 70)}"> right=${Math.round(el.getBoundingClientRect().right)} text="${(el.textContent ?? "").trim().slice(0, 30)}"`)
+      .join(" | ");
+  });
 }

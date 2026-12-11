@@ -68,6 +68,7 @@ test("subscriptions survive a backup and restore", async ({ page }, info) => {
   const confirm = page.getByRole("group", { name: "Confirm restore" });
   await expect(confirm).toContainText("1 subscription");
   await confirm.getByRole("button", { name: "Replace everything" }).click();
+  await expect(page.getByText(/^Restored /)).toBeVisible(); // the restore has finished
   await page.goto("/subscriptions");
   await expect(page.getByRole("button", { name: /Netflix/ })).toBeVisible();
 });

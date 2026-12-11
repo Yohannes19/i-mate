@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { overflowers } from "./helpers";
 
 test("the app is installable: manifest, icons and service worker are in place", async ({ page, request }) => {
   await page.goto("/");
@@ -76,6 +77,6 @@ test("every screen fits a 320px phone without scrolling sideways", async ({ page
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     }));
-    expect(scrollWidth, `${path} scrolls sideways`).toBeLessThanOrEqual(clientWidth);
+    expect(scrollWidth, `${path} scrolls sideways: ${await overflowers(page)}`).toBeLessThanOrEqual(clientWidth);
   }
 });

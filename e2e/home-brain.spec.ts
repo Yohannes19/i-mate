@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { addExpense, seed } from "./helpers";
+import { addExpense, seed, overflowers } from "./helpers";
 import { FakeServer, TOKEN } from "./fakeServer";
 
 test.describe("home", () => {
@@ -235,6 +235,6 @@ test("home and the brain fit a 320px phone", async ({ page }) => {
   for (const path of ["/", "/brain"]) {
     await page.goto(path);
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
-    expect(scrollWidth, `${path} scrolls sideways`).toBeLessThanOrEqual(clientWidth);
+    expect(scrollWidth, `${path} scrolls sideways: ${await overflowers(page)}`).toBeLessThanOrEqual(clientWidth);
   }
 });

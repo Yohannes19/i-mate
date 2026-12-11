@@ -77,6 +77,7 @@ test("medication and its history survive a backup and restore", async ({ page },
   const confirm = page.getByRole("group", { name: "Confirm restore" });
   await expect(confirm).toContainText("1 medication");
   await confirm.getByRole("button", { name: "Replace everything" }).click();
+  await expect(page.getByText(/^Restored /)).toBeVisible(); // the restore has finished
   await page.goto("/medication");
   await expect(page.getByText("1 of 1 today")).toBeVisible();
 });
