@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: "./e2e",
   workers: 1,
   retries: 0,
-  reporter: [["list"]],
+  // On GitHub, also report each failure as an annotation (readable on the run page without opening the logs).
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
   // Set BASE_URL (e.g. the deployed address) to run the same tests against a live
   // site instead of a local build.
   webServer: process.env.BASE_URL
